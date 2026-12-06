@@ -1,40 +1,39 @@
-CONTROLE DE DESPESAS — PACOTE MOBILE ATUALIZADO
+# Controle de Despesas (Compras GPS)
 
-ARQUIVOS DO PACOTE
-- index(3).html: aplicativo completo.
-- manifest.webmanifest: identificação e configuração de instalação.
-- sw.js: cache do aplicativo e de recursos externos acessados.
-- icon-180.png, icon-192.png e icon-512.png: ícones para iPhone/PWA.
-- LEIA-ME.txt: estas instruções.
+Aplicativo web (PWA) para registrar despesas pessoais e profissionais pelo celular, com localização GPS, compras parceladas, relatórios e backup. Tudo fica salvo **somente no aparelho** (IndexedDB do navegador). Não há servidor nem conta.
 
-O QUE FOI AJUSTADO NESTA VERSÃO
-- A barra inferior permanece escondida enquanto o usuário está em um campo de formulário.
-- Ao mudar de um campo para outro, a barra não reaparece momentaneamente.
-- A tela só volta a mostrar a navegação quando o foco sai dos campos.
-- Em telas com até 380 px, os indicadores financeiros passam a usar duas colunas; o terceiro indicador ocupa a linha inteira.
-- O pacote PWA (ícones, manifesto e service worker) foi mantido e a versão do cache foi atualizada.
+Endereço publicado: https://schibelgs.github.io/Compras-GPS/
 
-COMO PUBLICAR EM UM SERVIDOR HTTPS (PASSO A PASSO)
-1. No computador, localize o arquivo controle-despesas-mobile.zip.
-2. Clique com o botão direito nele e escolha “Extrair tudo...” (Windows).
-3. Abra a pasta extraída. Confira se os arquivos listados acima estão juntos, no mesmo nível. Não deixe o HTML separado dos ícones, do manifesto ou do sw.js.
-4. Entre no painel da empresa onde seu site/domínio está hospedado e abra o Gerenciador de Arquivos.
-5. Abra a pasta pública do site. Ela costuma se chamar public_html, www ou htdocs (o nome depende da hospedagem).
-6. Crie uma pasta para o sistema, por exemplo despesas, se quiser manter o aplicativo separado do restante do site.
-7. Envie TODOS os arquivos extraídos para dentro dessa mesma pasta. Envie os arquivos, não o ZIP fechado.
-8. Confirme que o endereço do site usa HTTPS (começa com https://) e que o certificado SSL está ativo.
-9. No navegador, abra o endereço da pasta seguido de /index(3).html. Exemplo ilustrativo: https://seu-dominio.com/despesas/index(3).html
-10. Teste se o sistema abre e se as imagens/ícones aparecem. Depois, no iPhone, abra esse mesmo endereço no Safari.
-11. No Safari do iPhone, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.
+## Funcionalidades
+- **Painel:** registro de compra à vista ou parcelada (2x a 48x), com data e horário editáveis, categoria, estabelecimento, tipo (pessoal/profissional), observações e GPS com endereço.
+- **Histórico:** filtros por período, categoria, tipo e forma, além de busca por estabelecimento. Permite editar, excluir (com opção de desfazer) e marcar parcelas como pagas.
+- **Parcelas:** totais pago e a pagar, lista de compras parceladas e próximas parcelas, com destaque para as atrasadas.
+- **Estabelecimentos:** ranking por valor gasto e detalhes de cada local.
+- **Mapa:** compras com GPS no mapa (OpenStreetMap).
+- **Relatórios:** por mês ou por período personalizado, com comparativo, gráficos e exportação em Excel (.xlsx), CSV e PDF.
+- **Backup:** download e restauração de um arquivo JSON. O arquivo é validado antes da restauração, e uma cópia de segurança é baixada antes de restaurar ou de apagar tudo.
+- **Categorias:** é possível criar, renomear e remover categorias próprias (menu Mais → Categorias).
+- **Auditoria:** histórico de criações, edições, exclusões e pagamentos.
+- **Temas:** 10 temas de cores, mais o modo automático (claro/escuro do sistema).
 
-IMPORTANTE SOBRE O NOME DO ARQUIVO
-O manifesto e o service worker deste pacote apontam para index(3).html. Não renomeie esse arquivo sem atualizar também manifest.webmanifest e sw.js. Para evitar problemas, mantenha o nome como está.
+## Arquivos
+| Arquivo | Função |
+|---|---|
+| `index.html` | O aplicativo completo (HTML, CSS e JavaScript) |
+| `sw.js` | Service worker: funcionamento offline e cache |
+| `manifest.webmanifest` | Dados de instalação do PWA |
+| `icon-*.png` | Ícones |
+| `vendor/` | Bibliotecas Leaflet 1.9.4 (mapa) e Chart.js 4.4.1 (gráficos), servidas pelo próprio site para o app funcionar offline. As licenças estão em cada pasta. |
 
-DADOS JÁ CADASTRADOS
-Antes de substituir uma versão publicada, faça backup dos dados pelo próprio sistema. Mantenha o mesmo domínio, protocolo HTTPS e caminho da pasta sempre que possível. Os dados locais do navegador (IndexedDB) dependem da origem do site; mudar de domínio ou endereço pode fazer o sistema parecer vazio, mesmo que os dados antigos continuem no navegador anterior.
+## Publicar uma nova versão
+1. Envie os arquivos alterados para a branch `main`, mantendo a mesma estrutura de pastas e incluindo `vendor/`.
+2. O GitHub Pages (Settings → Pages → Deploy from a branch → `main` / root) publica em 1 ou 2 minutos.
+3. Não é preciso alterar o `sw.js`: o app busca os arquivos novos sempre que há conexão. Altere `CACHE_VERSION` apenas se mudar a lista de arquivos em `APP_SHELL`.
+4. No iPhone, se a versão antiga continuar aparecendo, feche e abra o app de novo.
 
-OBSERVAÇÕES
-- Abrir o HTML com duplo clique no computador permite testar o sistema, mas não habilita instalação PWA/service worker.
-- A instalação PWA exige HTTPS (ou localhost para testes no computador).
-- O service worker armazena o aplicativo e recursos externos conforme são acessados. O mapa não garante funcionamento offline em áreas que nunca foram carregadas.
-- Se você me disser qual empresa/painel hospeda seu site (por exemplo, cPanel, Hostinger, Locaweb ou outro), posso adaptar as instruções exatamente aos botões que aparecerão na sua tela.
+## Dados
+- Os dados ficam no navegador e dependem do endereço (domínio). Ao trocar de domínio ou de aparelho, use **Baixar backup** e depois **Restaurar**.
+- O GPS exige HTTPS. O endereço é obtido no serviço Nominatim (OpenStreetMap), que recebe as coordenadas capturadas.
+
+## Instalar no iPhone
+Abra o endereço no Safari e toque em Compartilhar → Adicionar à Tela de Início.
