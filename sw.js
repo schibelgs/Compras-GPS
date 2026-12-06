@@ -1,6 +1,13 @@
 /* Service worker do Controle de Despesas — GitHub Pages e hospedagem HTTPS. */
-const CACHE_VERSION = 'controle-despesas-mobile-v3';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+/* Os arquivos do próprio site são sempre buscados na rede quando há conexão
+   (o cache é só reserva para uso offline). Por isso uma versão nova publicada
+   aparece sem precisar trocar CACHE_VERSION; troque-o apenas se mudar a lista
+   APP_SHELL ou quiser forçar a limpeza do cache antigo. */
+const CACHE_VERSION = 'controle-despesas-mobile-v4';
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
+  './vendor/leaflet/leaflet.css', './vendor/leaflet/leaflet.js', './vendor/chartjs/chart.umd.min.js',
+  './vendor/leaflet/images/marker-icon.png', './vendor/leaflet/images/marker-icon-2x.png',
+  './vendor/leaflet/images/marker-shadow.png', './vendor/leaflet/images/layers.png', './vendor/leaflet/images/layers-2x.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -40,16 +47,15 @@ self.addEventListener('fetch', event => {
         return (await cache.match(request)) || (await cache.match('./index.html')) || Response.error();
       })());
     } else {
+      /* Rede primeiro; se estiver offline, usa a cópia guardada. */
       event.respondWith((async () => {
         const cache = await caches.open(CACHE_VERSION);
-        const cached = await cache.match(request);
-        if (cached) return cached;
         try {
           const response = await fetch(request);
           if (response && response.ok) cache.put(request, response.clone());
           return response;
         } catch (error) {
-          return cached || Response.error();
+          return (await cache.match(request)) || Response.error();
         }
       })());
     }
