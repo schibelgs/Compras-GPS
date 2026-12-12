@@ -177,6 +177,7 @@ nav button:focus-visible,.menu-mais button:focus-visible{outline:2px solid var(-
 .modal-conteudo h3{font-size:16px;margin-bottom:16px;color:var(--azul)}
 .modal-conteudo h3.perigo{color:var(--erro)}
 .btn-foto{margin-bottom:16px}
+.local-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .cf-topo{display:flex;gap:14px;align-items:center;margin-bottom:14px}
 .cf-foto{width:72px;height:96px;object-fit:cover;border-radius:10px;background:var(--azul-claro);flex:none}
 .cf-valor-box{flex:1;min-width:0}
@@ -535,6 +536,7 @@ aplicarTema();
 
     <button class="btn btn-sec btn-foto" id="btn-foto" type="button">📷 LER COMPROVANTE POR FOTO</button>
     <input type="file" id="file-foto" accept="image/*" capture="environment" class="oculto">
+    <div class="aviso oculto" id="sugestao-local"></div>
 
     <div class="toggle-tipo">
       <button id="mod-avista" class="ativo">À vista</button>
@@ -1180,9 +1182,10 @@ function capturarGPS(contexto, silencioso){
       const lon = pos.coords.longitude;
       /* As coordenadas ficam disponíveis na hora; o endereço chega depois e é
          gravado também nos lançamentos registrados enquanto ele era buscado. */
-      const alvo = { lat, lon, endereco:'', registros:[] };
+      const alvo = { lat, lon, endereco:'', registros:[], precisao: pos.coords.accuracy || 0, quando: Date.now() };
       if(ehEdicao){ gpsEdicao = alvo; } else { gpsAtual = alvo; }
       resolve(alvo);
+      if(!ehEdicao) sugerirPeloLocal(alvo);
 
       box.className = 'gps-box ok';
       txt.innerHTML = '<strong>Localização capturada</strong>'+lat.toFixed(6)+', '+lon.toFixed(6)+
@@ -1230,6 +1233,112 @@ function garantirGPS(silencioso){
   return gpsEmAndamento;
 }
 
+/* ==================== APRENDER PELO LOCAL ==================== */
+/* Cada compra salva com GPS ensina o app: quando você volta ao mesmo ponto,
+   ele já sabe a loja, a categoria e o tipo. Usa só os lançamentos guardados no
+   aparelho; editar um lançamento corrige o que o app aprendeu. */
+function distanciaM(lat1, lon1, lat2, lon2){
+  const R = 6371000, rad = Math.PI/180;
+  const dLat = (lat2-lat1)*rad, dLon = (lon2-lon1)*rad;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+
+/* lojas onde você já comprou perto deste ponto, da mais provável para a menos */
+function lugaresConhecidos(pos){
+  if(!pos || pos.lat == null) return [];
+  const raio = Math.min(150, Math.max(60, pos.precisao || 0));
+  const grupos = new Map();
+  despesas.forEach(d=>{
+    if(d.lat == null || d.lon == null || !d.estabelecimento) return;
+    const dist = distanciaM(pos.lat, pos.lon, d.lat, d.lon);
+    if(dist > raio) return;
+    if(d.forma === 'prazo' && d.parcelaNum !== 1) return; /* uma compra parcelada conta uma vez */
+    const chave = d.cnpj || d.estabelecimento;
+    const g = grupos.get(chave) || { qtd:0, dist:Infinity, ultima:null };
+    g.qtd++;
+    g.dist = Math.min(g.dist, dist);
+    const quando = d.alteradoEm || d.criadoEm || d.timestamp;
+    if(!g.ultima || quando > (g.ultima.alteradoEm || g.ultima.criadoEm || g.ultima.timestamp)) g.ultima = d;
+    grupos.set(chave, g);
+  });
+  /* mais compras vence; empate, a mais perto. Nome/categoria vêm da compra mais
+     recente (ou editada por último) naquela loja: a sua correção prevalece */
+  return [...grupos.values()].sort((a,b)=> b.qtd - a.qtd || a.dist - b.dist).map(g=>({
+    estab: g.ultima.estabelecimento,
+    cnpj: g.ultima.cnpj || '',
+    cat: categorias.includes(g.ultima.categoria) ? g.ultima.categoria : '',
+    tipo: tipoSeguro(g.ultima.tipo),
+    qtd: g.qtd
+  }));
+}
+
+/* um lugar só é "certo" se não houver outra loja quase tão frequente ali perto */
+function lugarProvavel(pos){
+  const l = lugaresConhecidos(pos);
+  if(!l.length) return null;
+  if(l.length > 1 && l[1].qtd*2 >= l[0].qtd) return null;
+  return l[0];
+}
+
+let preenchidoPeloLocal = null;
+function limparSugestaoLocal(){
+  preenchidoPeloLocal = null;
+  const box = $('#sugestao-local');
+  if(box){ box.classList.add('oculto'); box.innerHTML = ''; }
+}
+function aplicarLugarNoFormulario(l){
+  const estab = $('#estabelecimento');
+  /* só preenche o que está vazio ou o que o próprio app preencheu antes */
+  const livre = el => !el.value.trim() || (preenchidoPeloLocal && el.value === preenchidoPeloLocal[el.id]);
+  if(livre(estab)) estab.value = l.estab;
+  if(l.cat && (livre($('#categoria')) || !preenchidoPeloLocal)) $('#categoria').value = l.cat;
+  $('#tipo').value = l.tipo;
+  $('#cnpj').value = formatarCnpj(l.cnpj && cnpjValido(l.cnpj) ? l.cnpj : '');
+  preenchidoPeloLocal = { estabelecimento: estab.value, categoria: $('#categoria').value };
+}
+function sugerirPeloLocal(pos){
+  const box = $('#sugestao-local');
+  if(!box || $('#modal-comprovante') ) return;
+  const lista = lugaresConhecidos(pos);
+  if(!lista.length){ limparSugestaoLocal(); return; }
+  const certo = lugarProvavel(pos);
+  if(certo){
+    aplicarLugarNoFormulario(certo);
+    box.innerHTML = '📍 Você está em <strong>'+esc(certo.estab)+'</strong>'+(certo.cat ? ' · '+esc(certo.cat) : '')+
+      ' ('+certo.qtd+' compra'+(certo.qtd>1?'s':'')+' aqui). Já preenchi: é só digitar o valor.';
+  }else{
+    box.innerHTML = '📍 Perto de lojas onde você já comprou. Toque na certa:<div class="local-chips">'+
+      lista.slice(0,4).map((l,i)=>'<button type="button" class="cf-chip" data-i="'+i+'">'+esc(l.estab)+'</button>').join('')+'</div>';
+    box.querySelectorAll('button[data-i]').forEach(b=>b.addEventListener('click', ()=>{
+      const l = lista[Number(b.dataset.i)];
+      aplicarLugarNoFormulario(l);
+      box.innerHTML = '📍 <strong>'+esc(l.estab)+'</strong>'+(l.cat ? ' · '+esc(l.cat) : '')+'. É só digitar o valor.';
+    }));
+  }
+  box.classList.remove('oculto');
+}
+
+/* ao abrir o app (e ao voltar para ele), pega a localização sozinho se você já
+   autorizou antes: assim o app reconhece a loja antes de você digitar */
+async function gpsAoAbrir(){
+  try{
+    if(!navigator.permissions || !navigator.geolocation) return;
+    const st = await navigator.permissions.query({ name:'geolocation' });
+    if(st.state !== 'granted') return;
+    if(gpsAtual && Date.now() - (gpsAtual.quando||0) < 2*60*1000) return;
+    gpsAtual = null;
+    garantirGPS(true).catch(()=>{});
+  }catch(e){ /* navegador sem a API de permissões: espera o lançamento */ }
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'visible' && !$('#valor').value) gpsAoAbrir();
+});
+/* digitou outra loja por cima da sugestão: o CNPJ do lugar não vale mais */
+$('#estabelecimento').addEventListener('input', ()=>{
+  if(preenchidoPeloLocal && $('#estabelecimento').value !== preenchidoPeloLocal.estabelecimento) $('#cnpj').value = '';
+});
+
 /* ==================== AUDITORIA ==================== */
 async function registrarAuditoria(acao, idDespesa, detalhe, antes, depois){
   const log = { id:uid(), quando:new Date().toISOString(), acao, despesaId:idDespesa,
@@ -1274,6 +1383,7 @@ async function registrarCompraInterno(){
   if(cnpj && !cnpjValido(cnpj)){ toast('CNPJ inválido: corrija ou deixe em branco','erro'); $('#cnpj').focus(); return; }
 
   /* GPS obrigatório: se ainda não foi capturado, captura agora */
+  if(gpsAtual && gpsAtual.quando && Date.now() - gpsAtual.quando > 10*60*1000) gpsAtual = null;
   let gps = gpsAtual;
   if(!gps){
     toast('Pegando a localização...','');
@@ -1365,6 +1475,7 @@ async function registrarCompraInterno(){
     $('#data-compra').value = '';
     $('#hora-compra').value = '';
     gpsAtual = null;
+    limparSugestaoLocal();
     $('#gps-box').className = 'gps-box';
     $('#gps-txt').innerHTML = '<strong>Localização GPS</strong>Aguardando captura da localização';
     setModoCompra('avista');
@@ -1644,6 +1755,12 @@ $('#file-foto').addEventListener('change', async e=>{
     const previa = recortarImagem(img, 0, 0, img.naturalWidth, img.naturalHeight, 900).canvas.toDataURL('image/jpeg', 0.6);
     const lido = await lerComprovante(img, (txt, p)=>{ if(p >= 0.5) fase = 1; status(txt, p); });
     if(minha !== leituraAtual) return;
+    /* espera um pouco pelo GPS para reconhecer a loja pelo local */
+    if(!gpsAtual){
+      status('Pegando a localização...', 1);
+      await Promise.race([garantirGPS(true).catch(()=>{}), new Promise(r=>setTimeout(r, 5000))]);
+      if(minha !== leituraAtual) return;
+    }
     const sug = dadosSugeridos(lido);
     /* leu tudo e sabe a categoria: lança direto, sem perguntar nada */
     /* mesmo comprovante já lançado (valor, data e hora iguais)? então não lança de novo sozinho */
@@ -1728,11 +1845,30 @@ function categoriasRapidas(sugerida){
 }
 
 /* nome, categoria e tipo: da última compra no mesmo CNPJ, senão pelo nome lido */
+/* nomes parecidos (a leitura costuma trocar 1 ou 2 letras) */
+function nomesParecidos(a, b){
+  const pares = t => { t = String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,''); const r = []; for(let i=0;i<t.length-1;i++) r.push(t.slice(i,i+2)); return r; };
+  const pa = pares(a), pb = pares(b);
+  if(!pa.length || !pb.length) return false;
+  let comum = 0; const resto = [...pb];
+  pa.forEach(x=>{ const k = resto.indexOf(x); if(k >= 0){ comum++; resto.splice(k,1); } });
+  return 2*comum/(pa.length+pb.length) >= 0.5;
+}
+
 function dadosSugeridos(lido){
-  const anterior = lido.cnpjStatus !== 'invalido' ? ultimaCompraPorCnpj(lido.cnpj) : null;
-  const nome = anterior ? anterior.estabelecimento : lido.nome;
-  const catAnt = anterior && categorias.includes(anterior.categoria) ? anterior.categoria : '';
-  return { nome, cat: catAnt || sugerirCategoria(nome), tipo: anterior ? tipoSeguro(anterior.tipo) : tipoSeguro($('#tipo').value) };
+  const cnpjOk = lido.cnpjStatus !== 'invalido' ? lido.cnpj : '';
+  const anterior = cnpjOk ? ultimaCompraPorCnpj(cnpjOk) : null;
+  if(anterior){
+    return { nome: anterior.estabelecimento, cat: categorias.includes(anterior.categoria) ? anterior.categoria : sugerirCategoria(anterior.estabelecimento),
+      tipo: tipoSeguro(anterior.tipo), porLocal:false };
+  }
+  /* sem histórico do CNPJ: se você está numa loja onde já comprou (pelo GPS) e o
+     comprovante combina com ela, usa o nome e a categoria que o app aprendeu */
+  const lugar = lugarProvavel(gpsAtual);
+  if(lugar && (!cnpjOk || !lugar.cnpj || lugar.cnpj === cnpjOk) && (!lido.nome || nomesParecidos(lido.nome, lugar.estab))){
+    return { nome: lugar.estab, cat: lugar.cat || sugerirCategoria(lugar.estab), tipo: lugar.tipo, porLocal:true };
+  }
+  return { nome: lido.nome, cat: sugerirCategoria(lido.nome), tipo: tipoSeguro($('#tipo').value), porLocal:false };
 }
 
 function preencherFormularioComprovante(c){
@@ -3374,6 +3510,7 @@ async function init(){
     renderTudo();
 
     $('#badge-status').textContent = 'Salvo no aparelho';
+    gpsAoAbrir();
   }catch(e){
     console.error(e);
     toast('Erro ao abrir os dados salvos neste aparelho','erro');
