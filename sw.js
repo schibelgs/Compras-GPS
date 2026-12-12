@@ -3,7 +3,7 @@
    (o cache é só reserva para uso offline). Por isso uma versão nova publicada
    aparece sem precisar trocar CACHE_VERSION; troque-o apenas se mudar a lista
    APP_SHELL ou quiser forçar a limpeza do cache antigo. */
-const CACHE_VERSION = 'controle-despesas-mobile-v5';
+const CACHE_VERSION = 'controle-despesas-mobile-v6';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   './vendor/leaflet/leaflet.css', './vendor/leaflet/leaflet.js', './vendor/chartjs/chart.umd.min.js',
   './vendor/leaflet/images/marker-icon.png', './vendor/leaflet/images/marker-icon-2x.png',
