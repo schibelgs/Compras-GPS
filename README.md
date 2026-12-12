@@ -23,7 +23,7 @@ Endereço publicado: https://schibelgs.github.io/Compras-GPS/
 | `sw.js` | Service worker: funcionamento offline e cache |
 | `manifest.webmanifest` | Dados de instalação do PWA |
 | `icon-*.png` | Ícones |
-| `vendor/` | Bibliotecas Leaflet 1.9.4 (mapa) e Chart.js 4.4.1 (gráficos), servidas pelo próprio site para o app funcionar offline. As licenças estão em cada pasta. |
+| `vendor/` | Bibliotecas Leaflet 1.9.4 (mapa), Chart.js 4.4.1 (gráficos) e Tesseract.js 5.1.1 com dicionário em português (leitura da foto do comprovante, feita no próprio celular), servidas pelo próprio site para o app funcionar offline. As licenças estão em cada pasta. |
 
 ## Publicar uma nova versão
 1. Envie os arquivos alterados para a branch `main`, mantendo a mesma estrutura de pastas e incluindo `vendor/`.

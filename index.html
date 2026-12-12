@@ -176,6 +176,14 @@ nav button:focus-visible,.menu-mais button:focus-visible{outline:2px solid var(-
 @media(min-width:600px){.modal-conteudo{border-radius:18px}}
 .modal-conteudo h3{font-size:16px;margin-bottom:16px;color:var(--azul)}
 .modal-conteudo h3.perigo{color:var(--erro)}
+.btn-foto{margin-bottom:16px}
+.foto-previa{width:100%;max-height:150px;object-fit:contain;border-radius:11px;background:var(--azul-claro);margin-bottom:14px}
+.campo-alerta{border-color:#d97706 !important;box-shadow:0 0 0 2px rgba(217,119,6,.18)}
+.dica-campo{font-size:11px;margin-top:4px;color:#b45309}
+.dica-campo.ok{color:var(--cinza)}
+.leitura-status{text-align:center;padding:18px 4px;color:var(--cinza);font-size:14px}
+.leitura-barra{height:8px;border-radius:6px;background:var(--azul-claro);overflow:hidden;margin:12px 0 18px}
+.leitura-barra>div{height:100%;width:0;background:var(--azul);transition:width .3s}
 .toast{position:fixed;bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom));left:50%;
   transform:translateX(-50%) translateY(20px);
   background:var(--toast-bg);color:var(--toast-fg);padding:12px 20px;border-radius:10px;font-size:14px;
@@ -513,6 +521,9 @@ aplicarTema();
   <div class="card">
     <h2>Registrar nova compra</h2>
 
+    <button class="btn btn-sec btn-foto" id="btn-foto" type="button">📷 LER COMPROVANTE POR FOTO</button>
+    <input type="file" id="file-foto" accept="image/*" capture="environment" class="oculto">
+
     <div class="toggle-tipo">
       <button id="mod-avista" class="ativo">À vista</button>
       <button id="mod-prazo">A prazo</button>
@@ -558,6 +569,11 @@ aplicarTema();
       <label for="estabelecimento">Estabelecimento *</label>
       <input type="text" id="estabelecimento" placeholder="Ex: Posto Shell, Restaurante..." autocomplete="off" autocapitalize="characters" list="lista-estab">
       <datalist id="lista-estab"></datalist>
+    </div>
+
+    <div class="field">
+      <label for="cnpj">CNPJ (opcional)</label>
+      <input type="text" id="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off" maxlength="18">
     </div>
 
     <div class="field">
@@ -1217,11 +1233,13 @@ async function registrarCompraInterno(){
   const obs = $('#obs').value.trim().toLocaleUpperCase('pt-BR');
   const dataCompra = $('#data-compra').value || hojeISO();
   const horaCompra = $('#hora-compra').value || horaAgora();
+  const cnpj = $('#cnpj').value.replace(/\D/g,'');
 
   if(!valor || valor <= 0){ toast('Informe o valor da compra','erro'); $('#valor').focus(); return; }
   if(!categoria){ toast('Selecione uma categoria','erro'); $('#categoria').focus(); return; }
   if(!estabelecimento){ toast('Informe o estabelecimento','erro'); $('#estabelecimento').focus(); return; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(dataCompra)){ toast('Informe a data da compra','erro'); $('#data-compra').focus(); return; }
+  if(cnpj && !cnpjValido(cnpj)){ toast('CNPJ inválido: corrija ou deixe em branco','erro'); $('#cnpj').focus(); return; }
 
   const agora = new Date();
   const momentoCompra = new Date(dataCompra+'T'+horaCompra+':00');
@@ -1229,6 +1247,7 @@ async function registrarCompraInterno(){
   const gps = gpsAtual;
   const base = {
     categoria, estabelecimento, tipo, obs,
+    cnpj,
     dataCompra,
     lat: gps ? gps.lat : null,
     lon: gps ? gps.lon : null,
@@ -1301,6 +1320,7 @@ async function registrarCompraInterno(){
 
     $('#valor').value = '';
     $('#estabelecimento').value = '';
+    $('#cnpj').value = '';
     $('#obs').value = '';
     $('#data-compra').value = '';
     $('#hora-compra').value = '';
@@ -1319,6 +1339,396 @@ async function registrarCompraInterno(){
   }catch(e){
     toast('Erro ao salvar. Tente novamente.','erro');
     console.error(e);
+  }
+}
+
+/* ==================== LER COMPROVANTE (FOTO) ==================== */
+/* A leitura (OCR) roda inteira no aparelho com o Tesseract em vendor/tesseract:
+   a foto não sai do celular e não há custo. Na primeira vez baixa ~5 MB, que
+   ficam guardados para as próximas leituras (inclusive sem internet). */
+function cnpjValido(v){
+  const d = String(v||'').replace(/\D/g,'');
+  if(d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+  const dv = n=>{
+    const pesos = n === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2];
+    let s = 0; for(let i=0;i<n;i++) s += Number(d[i])*pesos[i];
+    const r = s % 11; return r < 2 ? 0 : 11 - r;
+  };
+  return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
+}
+function formatarCnpj(v){
+  const d = String(v||'').replace(/\D/g,'').slice(0,14);
+  let s = d.slice(0,2);
+  if(d.length > 2) s += '.'+d.slice(2,5);
+  if(d.length > 5) s += '.'+d.slice(5,8);
+  if(d.length > 8) s += '/'+d.slice(8,12);
+  if(d.length > 12) s += '-'+d.slice(12,14);
+  return s;
+}
+
+/* Extrai os campos do texto lido de um comprovante de maquininha (Cielo, Rede,
+   Stone, GetNet...). Nunca inventa: o que não for encontrado volta vazio. */
+function extrairComprovante(texto){
+  const linhas = String(texto||'').toUpperCase().split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const r = { valor:0, data:'', hora:'', cnpj:'', cnpjStatus:'', nome:'', parcelado:false, debito:false };
+  const tudo = linhas.join('\n');
+
+  /* CNPJ: 5 grupos de dígitos (2.3.3/4-2); tolera um dígito a mais lido por engano */
+  const RE_CNPJ = /(\d{2,3})\s*[.,]?\s*(\d{3,4})\s*[.,]?\s*(\d{3,4})\s*[\/|]?\s*(\d{4,5})\s*[-–—]?\s*(\d{2,3})/;
+  const TAM = [2,3,3,4,2];
+  let linhaCnpj = -1, posCnpj = -1;
+  for(let i=0;i<linhas.length && !r.cnpj;i++){
+    const m = linhas[i].match(RE_CNPJ);
+    if(!m) continue;
+    const grupos = m.slice(1,6);
+    const junto = grupos.join('');
+    const temRotulo = /C\s?[NM][PFR]?\s?[JIL1]|CNPJ/.test(linhas[i]);
+    if(junto.length === 14){
+      if(!temRotulo && !cnpjValido(junto)) continue;
+      r.cnpj = junto; r.cnpjStatus = cnpjValido(junto) ? 'ok' : 'invalido';
+    }else{
+      /* um grupo veio com dígito sobrando: testa removendo cada dígito dele */
+      const validos = new Set();
+      grupos.forEach((g,gi)=>{
+        if(g.length !== TAM[gi]+1) return;
+        for(let k=0;k<g.length;k++){
+          const c = grupos.map((x,xi)=> xi===gi ? x.slice(0,k)+x.slice(k+1) : x).join('');
+          if(c.length === 14 && cnpjValido(c)) validos.add(c);
+        }
+      });
+      if(validos.size === 1){ r.cnpj = [...validos][0]; r.cnpjStatus = 'corrigido'; }
+      else if(temRotulo){ r.cnpj = junto.slice(0,14); r.cnpjStatus = 'invalido'; }
+      else continue;
+    }
+    linhaCnpj = i; posCnpj = m.index;
+  }
+
+  /* Razão social: na mesma linha antes do rótulo CNPJ (Rede) ou na linha seguinte (Cielo) */
+  const IGNORAR = /VIA\s|CLIENTE|ESTABELEC|CR[EÉ]DITO|D[EÉ]BITO|VISA|MASTER|\bELO\b|HIPER|AMEX|\bDOC\b|AUTO?\b|\bPOS\b|VALOR|TOTAL|CNPJ|\bAID\b|REIMPRESS|CIELO|\bREDE\b|STONE|GETNET|PAGSEGURO|SAFRA|LARANJINHA|ITA[UÚ]|POWERED|COMPROVANTE|APROVAD|SENHA/;
+  const limparNome = s => s.replace(/[^A-ZÀ-Ü0-9&.\-' ]/g,' ').replace(/\s+/g,' ').replace(/^[^A-ZÀ-Ü]+/,'').replace(/[\s.\-']+$/,'').trim();
+  const pareceNome = s => { const letras = (s.match(/[A-ZÀ-Ü]/g)||[]).length; return letras >= 3 && letras/s.replace(/\s/g,'').length >= 0.6 && !IGNORAR.test(s); };
+  if(linhaCnpj >= 0){
+    /* tira o rótulo "CNPJ:" (que o leitor às vezes troca por ENPI, CNFI...) */
+    const antes = limparNome(linhas[linhaCnpj].slice(0,posCnpj).trim()
+      .replace(/(^|\s)\S{2,6}\s*:\s*$/,'').replace(/(^|\s)[CE]\s?[NM]\S{1,3}$/,''));
+    if(antes && pareceNome(antes)) r.nome = antes;
+    for(let i=linhaCnpj+1;i<Math.min(linhas.length,linhaCnpj+3) && !r.nome;i++){
+      const c = limparNome(linhas[i]);
+      if(c && pareceNome(c)) r.nome = c;
+    }
+  }
+
+  /* Data dd/mm/aa ou dd/mm/aaaa */
+  const RE_DATA = /\b(\d{2})\s*[\/.\-]\s*(\d{2})\s*[\/.\-]\s*(\d{4}|\d{2})\b/g;
+  let m;
+  while((m = RE_DATA.exec(tudo)) && !r.data){
+    const dia = +m[1], mes = +m[2]; let ano = +m[3];
+    if(m[3].length === 2) ano += 2000;
+    if(dia>=1 && dia<=31 && mes>=1 && mes<=12 && ano>=2000 && ano<=2099){
+      const dt = new Date(ano, mes-1, dia);
+      if(dt.getDate() === dia) r.data = ano+'-'+String(mes).padStart(2,'0')+'-'+String(dia).padStart(2,'0');
+    }
+  }
+
+  /* Hora hh:mm ou hhHmm */
+  const mh = tudo.match(/\b([01]\d|2[0-3])\s*[:H]\s*([0-5]\d)\b/);
+  if(mh) r.hora = mh[1]+':'+mh[2];
+
+  /* Valor: depois de "R$" (lido às vezes como RS/R5) ou na linha de VALOR/TOTAL */
+  const DIN = '(\\d{1,3}(?:[.\\s]\\d{3})*\\s?,\\s?\\d{2})(?!\\d)';
+  const paraNumero = s => parseFloat(s.replace(/[.\s]/g,'').replace(',','.')) || 0;
+  let mv = tudo.match(new RegExp('R\\s?[$S5]\\s*:?\\s*'+DIN));
+  if(!mv){
+    for(let i=0;i<linhas.length && !mv;i++){
+      if(/VALOR|TOTAL/.test(linhas[i])){
+        mv = (linhas[i]+' '+(linhas[i+1]||'')).match(new RegExp(DIN));
+      }
+    }
+  }
+  if(mv) r.valor = paraNumero(mv[1]);
+
+  r.parcelado = /PARCELAD/.test(tudo);
+  r.debito = /D[EÉ]BITO/.test(tudo);
+  return r;
+}
+
+function mascaraCnpj(el){
+  if(!el) return;
+  el.addEventListener('input', ()=>{ el.value = formatarCnpj(el.value); });
+}
+mascaraCnpj($('#cnpj'));
+
+const OCR_BASE = new URL('vendor/tesseract/', location.href).href;
+let ocrWorkerPromise = null;
+let ocrLogger = null;
+let leituraAtual = 0;
+
+function carregarScript(src){
+  return new Promise((ok, falha)=>{
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = ()=>falha(new Error('Falha ao carregar '+src));
+    document.head.appendChild(s);
+  });
+}
+
+function obterOcr(){
+  if(!ocrWorkerPromise){
+    ocrWorkerPromise = (async ()=>{
+      if(!window.Tesseract) await carregarScript(OCR_BASE+'tesseract.min.js');
+      return Tesseract.createWorker('por', 1, {
+        workerPath: OCR_BASE+'worker.min.js',
+        corePath: OCR_BASE,
+        langPath: OCR_BASE+'lang',
+        gzip: true,
+        logger: m=>{ if(ocrLogger) ocrLogger(m); }
+      });
+    })().catch(e=>{ ocrWorkerPromise = null; throw e; });
+  }
+  return ocrWorkerPromise;
+}
+
+/* abre a foto (o <img> já respeita a rotação gravada pelo iPhone) */
+async function abrirImagem(file){
+  const url = URL.createObjectURL(file);
+  try{
+    return await new Promise((ok, falha)=>{
+      const i = new Image();
+      i.onload = ()=>ok(i); i.onerror = ()=>falha(new Error('imagem'));
+      i.src = url;
+    });
+  }finally{
+    setTimeout(()=>URL.revokeObjectURL(url), 0);
+  }
+}
+
+/* recorta (sx,sy,sw,sh) da foto e redimensiona para o maior lado ter `max` px */
+function recortarImagem(img, sx, sy, sw, sh, max){
+  const fator = Math.min(max/Math.max(sw, sh), 3);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(sw*fator));
+  c.height = Math.max(1, Math.round(sh*fator));
+  c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return { canvas:c, fator };
+}
+
+/* junta duas leituras: fica com o que cada uma leu melhor */
+function juntarLeituras(a, b){
+  const nota = { ok:3, corrigido:2, invalido:1, '':0 };
+  const cnpjDe = (nota[b.cnpjStatus]||0) >= (nota[a.cnpjStatus]||0) ? b : a;
+  return {
+    valor: b.valor || a.valor,
+    data: b.data || a.data,
+    hora: b.hora || a.hora,
+    cnpj: cnpjDe.cnpj, cnpjStatus: cnpjDe.cnpjStatus,
+    nome: b.nome || a.nome,
+    parcelado: a.parcelado || b.parcelado,
+    debito: a.debito || b.debito
+  };
+}
+
+/* 1ª passada na foto inteira para achar onde está o papel; 2ª passada só no
+   comprovante recortado e ampliado (o fundo da mesa atrapalha a leitura) */
+async function lerComprovante(img, aoProgresso){
+  const worker = await obterOcr();
+  const W = img.naturalWidth, H = img.naturalHeight;
+  aoProgresso('Localizando o comprovante...', 0.05);
+  const p1 = recortarImagem(img, 0, 0, W, H, 1200);
+  const r1 = (await worker.recognize(p1.canvas)).data;
+  const leitura1 = extrairComprovante(r1.text);
+  const palavras = (r1.words||[]).filter(w=>w.confidence >= 70 && /[A-Z0-9]{2,}/i.test(w.text));
+  if(palavras.length < 3) return leitura1;
+  /* margem generosa: linhas em fonte grande (ex.: o valor) às vezes ficam fora
+     das palavras lidas com confiança na 1ª passada */
+  const k = 1/p1.fator;
+  let x0 = Math.min(...palavras.map(w=>w.bbox.x0)), y0 = Math.min(...palavras.map(w=>w.bbox.y0));
+  let x1 = Math.max(...palavras.map(w=>w.bbox.x1)), y1 = Math.max(...palavras.map(w=>w.bbox.y1));
+  const mx = Math.max(30, (x1-x0)*0.12), my = Math.max(40, (y1-y0)*0.6);
+  x0 = Math.max(0, x0-mx); y0 = Math.max(0, y0-my);
+  x1 = Math.min(p1.canvas.width, x1+mx); y1 = Math.min(p1.canvas.height, y1+my);
+  aoProgresso('Lendo o comprovante...', 0.5);
+  const p2 = recortarImagem(img, x0*k, y0*k, (x1-x0)*k, (y1-y0)*k, 1800);
+  const r2 = (await worker.recognize(p2.canvas)).data;
+  return juntarLeituras(leitura1, extrairComprovante(r2.text));
+}
+
+$('#btn-foto').addEventListener('click', ()=>$('#file-foto').click());
+$('#file-foto').addEventListener('change', async e=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  const minha = ++leituraAtual;
+
+  $('#modal-root').innerHTML = `
+  <div class="modal" id="modal-leitura">
+    <div class="modal-conteudo">
+      <h3>Lendo comprovante</h3>
+      <div class="leitura-status" id="leitura-txt">Preparando a foto...</div>
+      <div class="leitura-barra"><div id="leitura-barra"></div></div>
+      <button class="btn btn-sec" id="leitura-cancelar">CANCELAR</button>
+    </div>
+  </div>`;
+  $('#leitura-cancelar').addEventListener('click', ()=>{ leituraAtual++; fecharModal(); });
+
+  const status = (txt, p)=>{
+    if(minha !== leituraAtual) return;
+    const t = $('#leitura-txt'), b = $('#leitura-barra');
+    if(t) t.textContent = txt;
+    if(b && p != null) b.style.width = Math.round(p*100)+'%';
+  };
+  let fase = 0;
+  ocrLogger = m=>{
+    if(m.status === 'recognizing text') status(fase ? 'Lendo o comprovante... ' : 'Localizando o comprovante...', fase*0.5 + (m.progress||0)*0.5);
+    else if(/traineddata/.test(m.status||'')) status('Baixando o leitor (só na primeira vez)...', null);
+    else if(/core|initializ/.test(m.status||'')) status('Preparando o leitor...', null);
+  };
+
+  try{
+    const img = await abrirImagem(file);
+    if(minha !== leituraAtual) return;
+    const previa = recortarImagem(img, 0, 0, img.naturalWidth, img.naturalHeight, 900).canvas.toDataURL('image/jpeg', 0.6);
+    const lido = await lerComprovante(img, (txt, p)=>{ if(p >= 0.5) fase = 1; status(txt, p); });
+    if(minha !== leituraAtual) return;
+    abrirConfirmacaoComprovante(lido, previa);
+  }catch(err){
+    console.error(err);
+    if(minha !== leituraAtual) return;
+    fecharModal();
+    toast(err && err.message === 'imagem'
+      ? 'Formato de foto não suportado. Tire a foto pela câmera do app.'
+      : 'Não foi possível ler a foto. Tente de novo ou preencha manualmente.', 'erro');
+  }
+});
+
+/* última compra com o mesmo CNPJ: reaproveita o nome já corrigido, a categoria e o tipo */
+function ultimaCompraPorCnpj(cnpj){
+  if(!cnpj) return null;
+  let ult = null;
+  despesas.forEach(d=>{
+    if(d.cnpj === cnpj && (!ult || (d.criadoEm||'') > (ult.criadoEm||''))) ult = d;
+  });
+  return ult;
+}
+
+function abrirConfirmacaoComprovante(lido, previa){
+  const anterior = lido.cnpjStatus !== 'invalido' ? ultimaCompraPorCnpj(lido.cnpj) : null;
+  const nome = anterior ? anterior.estabelecimento : lido.nome;
+  const cat = anterior && categorias.includes(anterior.categoria) ? anterior.categoria : '';
+  const tipo = anterior ? tipoSeguro(anterior.tipo) : tipoSeguro($('#tipo').value);
+  const valorTxt = lido.valor ? lido.valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
+  const dica = (ok, txt) => `<div class="dica-campo${ok?' ok':''}">${txt}</div>`;
+  const naoLido = dica(false, 'Não consegui ler: preencha.');
+  const dicaCnpj = !lido.cnpj ? dica(true, 'Não encontrado no comprovante (opcional).')
+    : lido.cnpjStatus === 'invalido' ? dica(false, 'Os dígitos não conferem: confira com o papel.')
+    : lido.cnpjStatus === 'corrigido' ? dica(false, 'Corrigido automaticamente: confira com o papel.')
+    : dica(true, 'CNPJ válido.');
+  const alerta = cond => cond ? ' campo-alerta' : '';
+  const avisos = [];
+  if(anterior) avisos.push('Nome, categoria e tipo vieram da sua última compra neste CNPJ.');
+  if(lido.parcelado) avisos.push('O comprovante parece ser de compra PARCELADA: use "Ajustar no formulário" e escolha A prazo.');
+
+  $('#modal-root').innerHTML = `
+  <div class="modal" id="modal-comprovante">
+    <div class="modal-conteudo">
+      <h3>Confira os dados lidos</h3>
+      <img class="foto-previa" src="${previa}" alt="Foto do comprovante">
+      ${avisos.map(a=>`<div class="aviso">${esc(a)}</div>`).join('')}
+
+      <div class="field"><label>Valor da compra *</label>
+        <input type="text" id="c-valor" inputmode="numeric" class="${alerta(!lido.valor)}" value="${esc(valorTxt)}">
+        ${lido.valor ? '' : naoLido}
+      </div>
+
+      <div class="row row-fixa">
+        <div class="field"><label>Data *</label>
+          <input type="date" id="c-data" class="${alerta(!lido.data)}" value="${esc(lido.data)}">${lido.data ? '' : naoLido}</div>
+        <div class="field"><label>Horário *</label>
+          <input type="time" id="c-hora" class="${alerta(!lido.hora)}" value="${esc(lido.hora)}">${lido.hora ? '' : naoLido}</div>
+      </div>
+
+      <div class="field"><label>Estabelecimento (razão social) *</label>
+        <input type="text" id="c-estab" class="${alerta(!nome)}" value="${esc(nome)}" autocapitalize="characters">
+        ${nome ? (anterior ? '' : dica(true, 'Confira a grafia: a leitura pode trocar letras.')) : naoLido}
+      </div>
+
+      <div class="field"><label>CNPJ</label>
+        <input type="text" id="c-cnpj" inputmode="numeric" maxlength="18" class="${alerta(lido.cnpjStatus==='invalido'||lido.cnpjStatus==='corrigido')}" value="${esc(formatarCnpj(lido.cnpj))}">
+        ${dicaCnpj}
+      </div>
+
+      <div class="field"><label>Categoria *</label>
+        <select id="c-cat" class="${alerta(!cat)}">
+          <option value="">Selecione...</option>
+          ${categorias.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}
+        </select>
+      </div>
+
+      <div class="field"><label>Tipo de despesa *</label>
+        <select id="c-tipo">
+          <option ${tipo==='Pessoal'?'selected':''}>Pessoal</option>
+          <option ${tipo==='Profissional'?'selected':''}>Profissional</option>
+        </select>
+      </div>
+
+      <button class="btn btn-primario" id="c-lancar" style="margin-bottom:10px">LANÇAR DESPESA</button>
+      <button class="btn btn-sec" id="c-form" style="margin-bottom:10px">AJUSTAR NO FORMULÁRIO</button>
+      <button class="btn btn-sec" id="c-cancelar">CANCELAR</button>
+    </div>
+  </div>`;
+
+  aplicarMascara($('#c-valor'));
+  maiusculas($('#c-estab'));
+  mascaraCnpj($('#c-cnpj'));
+  /* ao digitar um CNPJ já usado, sugere nome/categoria/tipo da última compra */
+  $('#c-cnpj').addEventListener('input', ()=>{
+    const dig = $('#c-cnpj').value.replace(/\D/g,'');
+    const ant = cnpjValido(dig) ? ultimaCompraPorCnpj(dig) : null;
+    if(!ant) return;
+    $('#c-estab').value = ant.estabelecimento;
+    if(categorias.includes(ant.categoria)) $('#c-cat').value = ant.categoria;
+    $('#c-tipo').value = tipoSeguro(ant.tipo);
+  });
+  $$('#modal-comprovante input, #modal-comprovante select').forEach(el=>{
+    el.addEventListener('input', ()=>el.classList.remove('campo-alerta'));
+    el.addEventListener('change', ()=>el.classList.remove('campo-alerta'));
+  });
+  $('#c-cancelar').addEventListener('click', fecharModal);
+  $('#c-form').addEventListener('click', ()=>passarComprovanteParaFormulario(false));
+  $('#c-lancar').addEventListener('click', ()=>passarComprovanteParaFormulario(true));
+}
+
+async function passarComprovanteParaFormulario(lancar){
+  const valor = parseValor($('#c-valor').value);
+  const data = $('#c-data').value;
+  const hora = $('#c-hora').value;
+  const estab = $('#c-estab').value.trim().toLocaleUpperCase('pt-BR');
+  const cnpj = $('#c-cnpj').value.replace(/\D/g,'');
+  const cat = $('#c-cat').value;
+  const tipo = tipoSeguro($('#c-tipo').value);
+
+  if(lancar){
+    if(!valor || valor <= 0){ toast('Informe o valor da compra','erro'); $('#c-valor').focus(); return; }
+    if(!data){ toast('Informe a data da compra','erro'); $('#c-data').focus(); return; }
+    if(!hora){ toast('Informe o horário','erro'); $('#c-hora').focus(); return; }
+    if(!estab){ toast('Informe o estabelecimento','erro'); $('#c-estab').focus(); return; }
+    if(cnpj && !cnpjValido(cnpj)){ toast('CNPJ inválido: corrija ou deixe em branco','erro'); $('#c-cnpj').focus(); return; }
+    if(!cat){ toast('Selecione uma categoria','erro'); $('#c-cat').focus(); return; }
+  }
+
+  setModoCompra('avista');
+  $('#valor').value = valor ? valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
+  if(data) $('#data-compra').value = data;
+  if(hora) $('#hora-compra').value = hora;
+  $('#estabelecimento').value = estab;
+  $('#cnpj').value = formatarCnpj(cnpj);
+  if(cat) $('#categoria').value = cat;
+  $('#tipo').value = tipo;
+  fecharModal();
+
+  if(lancar){
+    await registrarCompra();
+  }else{
+    toast('Dados levados para o formulário: confira e toque em Registrar','ok');
+    $('#valor').scrollIntoView({behavior:'smooth', block:'center'});
   }
 }
 
@@ -1608,6 +2018,10 @@ function abrirEdicao(id){
         <input type="text" id="e-estab" value="${esc(d.estabelecimento)}">
       </div>
 
+      <div class="field"><label>CNPJ (opcional)</label>
+        <input type="text" id="e-cnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" value="${esc(formatarCnpj(d.cnpj||''))}">
+      </div>
+
       <div class="field"><label>Tipo de despesa *</label>
         <select id="e-tipo">
           <option ${d.tipo==='Pessoal'?'selected':''}>Pessoal</option>
@@ -1647,6 +2061,7 @@ function abrirEdicao(id){
   aplicarMascara($('#e-valor'));
   maiusculas($('#e-estab'));
   maiusculas($('#e-obs'));
+  mascaraCnpj($('#e-cnpj'));
   $('#e-cancelar').addEventListener('click', fecharModal);
   $('#e-gps').addEventListener('click', ()=>capturarGPS('edicao'));
   $('#modal-edit').addEventListener('click', e=>{ if(e.target.id==='modal-edit') fecharModal(); });
@@ -1676,8 +2091,10 @@ async function salvarEdicao(){
   const estab = $('#e-estab').value.trim().toLocaleUpperCase('pt-BR');
   const data = $('#e-data').value;
   const hora = $('#e-hora').value;
+  const cnpjEd = $('#e-cnpj').value.replace(/\D/g,'');
 
   if(!valor || valor <= 0){ toast('Valor inválido','erro'); return; }
+  if(cnpjEd && !cnpjValido(cnpjEd)){ toast('CNPJ inválido: corrija ou deixe em branco','erro'); return; }
   if(!estab){ toast('Informe o estabelecimento','erro'); return; }
   if(!data){ toast('Informe a data','erro'); return; }
   if(!hora){ toast('Informe o horário','erro'); return; }
@@ -1689,6 +2106,7 @@ async function salvarEdicao(){
   d.valor = valor;
   d.categoria = $('#e-cat').value;
   d.estabelecimento = estab;
+  d.cnpj = cnpjEd;
   d.tipo = tipoSeguro($('#e-tipo').value);
   d.data = data;
   d.timestamp = dt.toISOString();
@@ -2239,13 +2657,13 @@ $('#exp-csv').addEventListener('click', ()=>{
   const lista = dadosExport();
   if(!lista.length){ toast('Nenhum dado no período','erro'); return; }
 
-  const linhas = [['Data','Hora','Estabelecimento','Categoria','Tipo','Valor (R$)','Forma','Parcela','Status','Latitude','Longitude','Endereço','Observações']];
+  const linhas = [['Data','Hora','Estabelecimento','Categoria','Tipo','Valor (R$)','Forma','Parcela','Status','Latitude','Longitude','Endereço','Observações','CNPJ']];
   lista.forEach(d=>linhas.push([dataBR(d.data), horaBR(d.timestamp), d.estabelecimento, d.categoria,
     d.tipo, d.valor.toFixed(2).replace('.',','),
     d.forma==='prazo'?'Parcelada':'À vista',
     d.forma==='prazo'?d.parcelaNum+'/'+d.parcelaTotal:'',
     d.forma==='prazo'?(d.pago?'Paga':'A pagar'):'Paga',
-    d.lat||'', d.lon||'', d.endereco||'', d.obs||'']));
+    d.lat||'', d.lon||'', d.endereco||'', d.obs||'', d.cnpj?formatarCnpj(d.cnpj):'']));
 
   const csv = linhas.map(l=>l.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   baixar('\uFEFF'+csv, nomeArquivoRelatorio('csv'),'text/csv;charset=utf-8');
@@ -2310,17 +2728,17 @@ $('#exp-excel').addEventListener('click', ()=>{
   const lista = dadosExport();
   if(!lista.length){ toast('Nenhum dado no período','erro'); return; }
 
-  const linhas = [['Data','Hora','Estabelecimento','Categoria','Tipo','Valor (R$)','Forma','Parcela','Status','Latitude','Longitude','Endereço','Observações']];
+  const linhas = [['Data','Hora','Estabelecimento','Categoria','Tipo','Valor (R$)','Forma','Parcela','Status','Latitude','Longitude','Endereço','Observações','CNPJ']];
   lista.forEach(d=>linhas.push([dataBR(d.data), horaBR(d.timestamp), d.estabelecimento, d.categoria, d.tipo,
     Math.round(d.valor*100)/100,
     d.forma==='prazo'?'Parcelada':'À vista',
     d.forma==='prazo'?d.parcelaNum+'/'+d.parcelaTotal:'',
     d.forma==='prazo'?(d.pago?'Paga':'A pagar'):'Paga',
-    d.lat==null?'':d.lat, d.lon==null?'':d.lon, d.endereco||'', d.obs||'']));
+    d.lat==null?'':d.lat, d.lon==null?'':d.lon, d.endereco||'', d.obs||'', d.cnpj?formatarCnpj(d.cnpj):'']));
   const total = Math.round(lista.reduce((s,d)=>s+d.valor,0)*100)/100;
   linhas.push(['TOTAL','','','','',total]);
 
-  const blob = gerarXlsx(linhas, [11,7,28,22,13,12,11,9,9,11,11,36,30]);
+  const blob = gerarXlsx(linhas, [11,7,28,22,13,12,11,9,9,11,11,36,30,19]);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = nomeArquivoRelatorio('xlsx');
@@ -2435,6 +2853,7 @@ function sanearDespesa(o){
     parcelaTotal: forma === 'prazo' ? num(o.parcelaTotal) : null
   };
   if(d.lat === null || d.lon === null){ d.lat = null; d.lon = null; }
+  d.cnpj = typeof o.cnpj === 'string' ? o.cnpj.replace(/\D/g,'').slice(0,14) : '';
   if(d.dataCompra && !RE_DATA.test(String(d.dataCompra))) delete d.dataCompra;
   if(d.valorTotalCompra !== undefined) d.valorTotalCompra = num(d.valorTotalCompra);
   if(!d.criadoEm || isNaN(new Date(d.criadoEm))) d.criadoEm = d.timestamp;
