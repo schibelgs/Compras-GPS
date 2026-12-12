@@ -3,7 +3,7 @@
    (o cache é só reserva para uso offline). Por isso uma versão nova publicada
    aparece sem precisar trocar CACHE_VERSION; troque-o apenas se mudar a lista
    APP_SHELL ou quiser forçar a limpeza do cache antigo. */
-const CACHE_VERSION = 'controle-despesas-mobile-v6';
+const CACHE_VERSION = 'controle-despesas-mobile-v7';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   './vendor/leaflet/leaflet.css', './vendor/leaflet/leaflet.js', './vendor/chartjs/chart.umd.min.js',
   './vendor/leaflet/images/marker-icon.png', './vendor/leaflet/images/marker-icon-2x.png',
@@ -45,6 +45,21 @@ self.addEventListener('fetch', event => {
           /* Sem conexão: tenta a página já armazenada. */
         }
         return (await cache.match(request)) || (await cache.match('./index.html')) || Response.error();
+      })());
+    } else if (url.pathname.includes('/vendor/')) {
+      /* Bibliotecas em vendor/ não mudam entre publicações: cache primeiro
+         (evita baixar de novo os ~4 MB do leitor de comprovantes). */
+      event.respondWith((async () => {
+        const cache = await caches.open(CACHE_VERSION);
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        try {
+          const response = await fetch(request);
+          if (response && response.ok) cache.put(request, response.clone());
+          return response;
+        } catch (error) {
+          return Response.error();
+        }
       })());
     } else {
       /* Rede primeiro; se estiver offline, usa a cópia guardada. */

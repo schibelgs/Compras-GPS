@@ -177,6 +177,18 @@ nav button:focus-visible,.menu-mais button:focus-visible{outline:2px solid var(-
 .modal-conteudo h3{font-size:16px;margin-bottom:16px;color:var(--azul)}
 .modal-conteudo h3.perigo{color:var(--erro)}
 .btn-foto{margin-bottom:16px}
+.cf-topo{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+.cf-foto{width:72px;height:96px;object-fit:cover;border-radius:10px;background:var(--azul-claro);flex:none}
+.cf-valor-box{flex:1;min-width:0}
+.cf-valor-box label,.cf-rotulo{display:block;font-size:12px;font-weight:600;color:var(--cinza);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+input.cf-valor{font-size:30px;font-weight:700;padding:10px 12px}
+.cf-quando{font-size:13px;color:var(--cinza);margin-top:6px}
+.cf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.cf-chip{border:1.5px solid var(--borda-marca);background:var(--card);color:var(--azul);border-radius:999px;padding:9px 14px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;width:auto}
+.cf-chip.ativo{background:var(--azul);color:#fff;border-color:var(--azul)}
+select.cf-mais{appearance:none;-webkit-appearance:none;padding-right:14px;width:auto!important;flex:none}
+.cf-detalhes{margin-bottom:10px}
+.cf-detalhes summary{cursor:pointer;color:var(--azul);font-weight:600;font-size:14px;padding:6px 0 12px}
 .foto-previa{width:100%;max-height:150px;object-fit:contain;border-radius:11px;background:var(--azul-claro);margin-bottom:14px}
 .campo-alerta{border-color:#d97706 !important;box-shadow:0 0 0 2px rgba(217,119,6,.18)}
 .dica-campo{font-size:11px;margin-top:4px;color:#b45309}
@@ -1533,10 +1545,12 @@ function juntarLeituras(a, b){
 async function lerComprovante(img, aoProgresso){
   const worker = await obterOcr();
   const W = img.naturalWidth, H = img.naturalHeight;
-  aoProgresso('Localizando o comprovante...', 0.05);
+  aoProgresso('Lendo...', 0.05);
   const p1 = recortarImagem(img, 0, 0, W, H, 1200);
   const r1 = (await worker.recognize(p1.canvas)).data;
   const leitura1 = extrairComprovante(r1.text);
+  /* a 1ª leitura já trouxe tudo com CNPJ válido: não precisa da 2ª passada */
+  if(leitura1.valor && leitura1.data && leitura1.hora && leitura1.cnpjStatus === 'ok' && leitura1.nome) return leitura1;
   const palavras = (r1.words||[]).filter(w=>w.confidence >= 70 && /[A-Z0-9]{2,}/i.test(w.text));
   if(palavras.length < 3) return leitura1;
   /* margem generosa: linhas em fonte grande (ex.: o valor) às vezes ficam fora
@@ -1547,13 +1561,27 @@ async function lerComprovante(img, aoProgresso){
   const mx = Math.max(30, (x1-x0)*0.12), my = Math.max(40, (y1-y0)*0.6);
   x0 = Math.max(0, x0-mx); y0 = Math.max(0, y0-my);
   x1 = Math.min(p1.canvas.width, x1+mx); y1 = Math.min(p1.canvas.height, y1+my);
-  aoProgresso('Lendo o comprovante...', 0.5);
+  aoProgresso('Quase lá...', 0.5);
   const p2 = recortarImagem(img, x0*k, y0*k, (x1-x0)*k, (y1-y0)*k, 1800);
   const r2 = (await worker.recognize(p2.canvas)).data;
   return juntarLeituras(leitura1, extrairComprovante(r2.text));
 }
 
-$('#btn-foto').addEventListener('click', ()=>$('#file-foto').click());
+$('#btn-foto').addEventListener('click', ()=>{
+  $('#file-foto').click();
+  /* vai preparando o leitor enquanto você tira a foto */
+  obterOcr().catch(()=>{});
+});
+/* baixa o leitor em segundo plano (uma vez; depois fica no cache) para a 1ª foto não demorar */
+setTimeout(()=>{
+  const con = navigator.connection;
+  if(!navigator.onLine || (con && (con.saveData || /2g/.test(con.effectiveType||'')))) return;
+  if(localStorage.getItem('ocr-baixado') === OCR_BASE) return;
+  const simd = (()=>{ try{ return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11])); }catch(e){ return false; } })();
+  Promise.all(['tesseract.min.js','worker.min.js', simd ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js', 'lang/por.traineddata.gz']
+    .map(f=>fetch(OCR_BASE+f).then(r=>{ if(!r.ok) throw 0; return r.blob(); })))
+    .then(()=>localStorage.setItem('ocr-baixado', OCR_BASE)).catch(()=>{});
+}, 6000);
 $('#file-foto').addEventListener('change', async e=>{
   const file = e.target.files[0];
   e.target.value = '';
@@ -1563,7 +1591,7 @@ $('#file-foto').addEventListener('change', async e=>{
   $('#modal-root').innerHTML = `
   <div class="modal" id="modal-leitura">
     <div class="modal-conteudo">
-      <h3>Lendo comprovante</h3>
+      <h3>Lendo o comprovante...</h3>
       <div class="leitura-status" id="leitura-txt">Preparando a foto...</div>
       <div class="leitura-barra"><div id="leitura-barra"></div></div>
       <button class="btn btn-sec" id="leitura-cancelar">CANCELAR</button>
@@ -1579,7 +1607,7 @@ $('#file-foto').addEventListener('change', async e=>{
   };
   let fase = 0;
   ocrLogger = m=>{
-    if(m.status === 'recognizing text') status(fase ? 'Lendo o comprovante... ' : 'Localizando o comprovante...', fase*0.5 + (m.progress||0)*0.5);
+    if(m.status === 'recognizing text') status(fase ? 'Quase lá...' : 'Lendo...', fase*0.5 + (m.progress||0)*0.5);
     else if(/traineddata/.test(m.status||'')) status('Baixando o leitor (só na primeira vez)...', null);
     else if(/core|initializ/.test(m.status||'')) status('Preparando o leitor...', null);
   };
@@ -1611,83 +1639,144 @@ function ultimaCompraPorCnpj(cnpj){
   return ult;
 }
 
+/* sugestão de categoria pelo nome da loja (só usa categorias que existem no app) */
+const PALAVRAS_CATEGORIA = [
+  [/FLOR|FLORICULT|PRESENTE|BIJU/, 'Flores e presentes'],
+  [/POSTO|COMBUST|AUTO ?POSTO|PETRO|SHELL|IPIRANGA|\bBR\b/, 'Combustível'],
+  [/FARMA|DROGA|DROGARIA|PAGUE ?MENOS/, 'Farmácia'],
+  [/SUPERMERC|MERCADO|ATACAD|ASSAI|HORTIFRUTI|SACOL|MERCEARIA/, 'Supermercado'],
+  [/RESTAUR|LANCH|PIZZ|CHURRASC|BAR\b|CAFE|PADARIA|PANIFIC|SORVET|BURGER|GRILL|COZINHA/, 'Alimentação (Restaurante)'],
+  [/HOTEL|POUSADA|HOSTEL|FLAT|MOTEL/, 'Hospedagem'],
+  [/ESTACION|PARKING|ESTAPAR/, 'Estacionamento'],
+  [/PEDAGIO|PEDÁGIO|CONCESSION|VIA ?BAHIA|ECOVIA/, 'Pedágio'],
+  [/OFICINA|MECANIC|PNEU|AUTO ?PECA|AUTOPECA|LAVA ?JATO|BORRACH/, 'Manutenção'],
+  [/UBER|99 ?TAXI|TAXI|TÁXI|VIACAO|VIAÇÃO|RODOVIARIA|PASSAGE/, 'Transporte (Uber, táxi, ônibus)'],
+  [/CLINIC|LABORAT|HOSPITAL|ODONTO|MEDIC|EXAME/, 'Saúde (consultas e exames)'],
+  [/MODA|CONFEC|CALCAD|ROUPA|BOUTIQUE|TEXTIL/, 'Vestuário'],
+  [/PAPELAR|LIVRAR|ESCOLA|CURSO|COLEGIO/, 'Educação'],
+  [/CONSTRU|MATERIAIS|FERRAG|ELETRIC|MOVEIS|MAGAZINE|UTILIDADE|CASA /, 'Casa e utilidades'],
+  [/CINEMA|TEATRO|SHOW|INGRESSO|CLUBE|PARQUE/, 'Lazer']
+];
+function sugerirCategoria(nome){
+  const n = String(nome||'').toUpperCase();
+  for(const [re, cat] of PALAVRAS_CATEGORIA){
+    if(re.test(n) && categorias.includes(cat)) return cat;
+  }
+  return '';
+}
+
+/* categorias para os botões: a sugerida + as que você mais usa */
+function categoriasRapidas(sugerida){
+  const uso = {};
+  despesas.forEach(d=>{ uso[d.categoria] = (uso[d.categoria]||0) + 1; });
+  const porUso = categorias.filter(c=>c !== 'Outros').sort((x,y)=>(uso[y]||0)-(uso[x]||0));
+  return [...new Set([sugerida, ...porUso].filter(Boolean))].slice(0, 6);
+}
+
 function abrirConfirmacaoComprovante(lido, previa){
   const anterior = lido.cnpjStatus !== 'invalido' ? ultimaCompraPorCnpj(lido.cnpj) : null;
   const nome = anterior ? anterior.estabelecimento : lido.nome;
-  const cat = anterior && categorias.includes(anterior.categoria) ? anterior.categoria : '';
+  const catAnt = anterior && categorias.includes(anterior.categoria) ? anterior.categoria : '';
+  const sugerida = catAnt || sugerirCategoria(nome);
   const tipo = anterior ? tipoSeguro(anterior.tipo) : tipoSeguro($('#tipo').value);
   const valorTxt = lido.valor ? lido.valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
-  const dica = (ok, txt) => `<div class="dica-campo${ok?' ok':''}">${txt}</div>`;
-  const naoLido = dica(false, 'Não consegui ler: preencha.');
-  const dicaCnpj = !lido.cnpj ? dica(true, 'Não encontrado no comprovante (opcional).')
-    : lido.cnpjStatus === 'invalido' ? dica(false, 'Os dígitos não conferem: confira com o papel.')
-    : lido.cnpjStatus === 'corrigido' ? dica(false, 'Corrigido automaticamente: confira com o papel.')
-    : dica(true, 'CNPJ válido.');
-  const alerta = cond => cond ? ' campo-alerta' : '';
-  const avisos = [];
-  if(anterior) avisos.push('Nome, categoria e tipo vieram da sua última compra neste CNPJ.');
-  if(lido.parcelado) avisos.push('O comprovante parece ser de compra PARCELADA: use "Ajustar no formulário" e escolha A prazo.');
+  const data = lido.data || '', hora = lido.hora || '';
+  /* só abre os detalhes sozinho se faltou data/hora ou o CNPJ lido não confere */
+  const abrirDetalhes = !data || !hora || lido.cnpjStatus === 'invalido';
+  const rapidas = categoriasRapidas(sugerida);
+  const quando = data ? dataBR(data)+(hora ? ' às '+hora : '') : 'Data não lida';
 
   $('#modal-root').innerHTML = `
   <div class="modal" id="modal-comprovante">
     <div class="modal-conteudo">
-      <h3>Confira os dados lidos</h3>
-      <img class="foto-previa" src="${previa}" alt="Foto do comprovante">
-      ${avisos.map(a=>`<div class="aviso">${esc(a)}</div>`).join('')}
-
-      <div class="field"><label>Valor da compra *</label>
-        <input type="text" id="c-valor" inputmode="numeric" class="${alerta(!lido.valor)}" value="${esc(valorTxt)}">
-        ${lido.valor ? '' : naoLido}
+      <div class="cf-topo">
+        <img class="cf-foto" src="${previa}" alt="Foto do comprovante">
+        <div class="cf-valor-box">
+          <label for="c-valor">Valor</label>
+          <input type="text" id="c-valor" inputmode="numeric" class="cf-valor${lido.valor?'':' campo-alerta'}" value="${esc(valorTxt)}" placeholder="0,00">
+        </div>
       </div>
 
-      <div class="row row-fixa">
-        <div class="field"><label>Data *</label>
-          <input type="date" id="c-data" class="${alerta(!lido.data)}" value="${esc(lido.data)}">${lido.data ? '' : naoLido}</div>
-        <div class="field"><label>Horário *</label>
-          <input type="time" id="c-hora" class="${alerta(!lido.hora)}" value="${esc(lido.hora)}">${lido.hora ? '' : naoLido}</div>
+      <div class="field"><label for="c-estab">Loja</label>
+        <input type="text" id="c-estab" class="${nome?'':'campo-alerta'}" value="${esc(nome)}" autocapitalize="characters" placeholder="Nome da loja">
+        <div class="cf-quando" id="c-quando">${esc(quando)}</div>
       </div>
 
-      <div class="field"><label>Estabelecimento (razão social) *</label>
-        <input type="text" id="c-estab" class="${alerta(!nome)}" value="${esc(nome)}" autocapitalize="characters">
-        ${nome ? (anterior ? '' : dica(true, 'Confira a grafia: a leitura pode trocar letras.')) : naoLido}
-      </div>
-
-      <div class="field"><label>CNPJ</label>
-        <input type="text" id="c-cnpj" inputmode="numeric" maxlength="18" class="${alerta(lido.cnpjStatus==='invalido'||lido.cnpjStatus==='corrigido')}" value="${esc(formatarCnpj(lido.cnpj))}">
-        ${dicaCnpj}
-      </div>
-
-      <div class="field"><label>Categoria *</label>
-        <select id="c-cat" class="${alerta(!cat)}">
-          <option value="">Selecione...</option>
-          ${categorias.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}
+      <label class="cf-rotulo">Categoria</label>
+      <div class="cf-chips" id="c-chips">
+        ${rapidas.map(c=>`<button type="button" class="cf-chip${c===sugerida?' ativo':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
+        <select id="c-cat-mais" class="cf-chip cf-mais" aria-label="Outra categoria">
+          <option value="">Outra...</option>
+          ${categorias.filter(c=>!rapidas.includes(c)).map(c=>`<option>${esc(c)}</option>`).join('')}
         </select>
       </div>
+      <input type="hidden" id="c-cat" value="${esc(sugerida)}">
 
-      <div class="field"><label>Tipo de despesa *</label>
-        <select id="c-tipo">
-          <option ${tipo==='Pessoal'?'selected':''}>Pessoal</option>
-          <option ${tipo==='Profissional'?'selected':''}>Profissional</option>
-        </select>
-      </div>
+      <button class="btn btn-primario" id="c-lancar" style="margin:16px 0 10px">LANÇAR</button>
 
-      <button class="btn btn-primario" id="c-lancar" style="margin-bottom:10px">LANÇAR DESPESA</button>
-      <button class="btn btn-sec" id="c-form" style="margin-bottom:10px">AJUSTAR NO FORMULÁRIO</button>
+      <details class="cf-detalhes" ${abrirDetalhes?'open':''}>
+        <summary>Editar detalhes</summary>
+        <div class="row row-fixa">
+          <div class="field"><label>Data</label><input type="date" id="c-data" class="${data?'':'campo-alerta'}" value="${esc(data)}"></div>
+          <div class="field"><label>Horário</label><input type="time" id="c-hora" class="${hora?'':'campo-alerta'}" value="${esc(hora)}"></div>
+        </div>
+        <div class="field"><label>CNPJ (opcional)</label>
+          <input type="text" id="c-cnpj" inputmode="numeric" maxlength="18" class="${lido.cnpjStatus==='invalido'?'campo-alerta':''}" value="${esc(formatarCnpj(lido.cnpj))}">
+          ${lido.cnpjStatus==='invalido' ? '<div class="dica-campo">Não confere com o papel? Corrija ou apague.</div>' : ''}
+        </div>
+        <div class="field"><label>Tipo de despesa</label>
+          <select id="c-tipo">
+            <option ${tipo==='Pessoal'?'selected':''}>Pessoal</option>
+            <option ${tipo==='Profissional'?'selected':''}>Profissional</option>
+          </select>
+        </div>
+        <button class="btn btn-sec" id="c-form" style="margin-bottom:10px">PARCELADO OU OUTROS AJUSTES: ABRIR NO FORMULÁRIO</button>
+      </details>
       <button class="btn btn-sec" id="c-cancelar">CANCELAR</button>
     </div>
   </div>`;
 
+  const atualizarBotao = ()=>{
+    const v = parseValor($('#c-valor').value);
+    $('#c-lancar').textContent = v ? 'LANÇAR '+brl(v) : 'LANÇAR';
+  };
+  const escolherCat = cat=>{
+    $('#c-cat').value = cat;
+    $$('#c-chips .cf-chip').forEach(b=>b.classList.toggle('ativo', b.dataset && b.dataset.cat === cat));
+    const sel = $('#c-cat-mais');
+    sel.classList.toggle('ativo', !!cat && !rapidas.includes(cat));
+    if(rapidas.includes(cat)) sel.value = '';
+  };
+  const atualizarQuando = ()=>{
+    const d = $('#c-data').value, h = $('#c-hora').value;
+    $('#c-quando').textContent = d ? dataBR(d)+(h ? ' às '+h : '') : 'Data não lida';
+  };
+
   aplicarMascara($('#c-valor'));
   maiusculas($('#c-estab'));
   mascaraCnpj($('#c-cnpj'));
-  /* ao digitar um CNPJ já usado, sugere nome/categoria/tipo da última compra */
+  atualizarBotao();
+  $('#c-valor').addEventListener('input', atualizarBotao);
+  $$('#c-chips button.cf-chip').forEach(b=>b.addEventListener('click', ()=>escolherCat(b.dataset.cat)));
+  $('#c-cat-mais').addEventListener('change', e=>{ if(e.target.value) escolherCat(e.target.value); });
+  ['#c-data','#c-hora'].forEach(sel=>$(sel).addEventListener('change', atualizarQuando));
+  /* ao digitar um CNPJ já usado, sugere loja/categoria/tipo da última compra */
   $('#c-cnpj').addEventListener('input', ()=>{
     const dig = $('#c-cnpj').value.replace(/\D/g,'');
     const ant = cnpjValido(dig) ? ultimaCompraPorCnpj(dig) : null;
     if(!ant) return;
     $('#c-estab').value = ant.estabelecimento;
-    if(categorias.includes(ant.categoria)) $('#c-cat').value = ant.categoria;
+    if(categorias.includes(ant.categoria)) escolherCat(ant.categoria);
     $('#c-tipo').value = tipoSeguro(ant.tipo);
+  });
+  /* loja digitada/corrigida sem categoria escolhida: tenta sugerir pelo nome */
+  $('#c-estab').addEventListener('change', ()=>{
+    if($('#c-cat').value) return;
+    const s = sugerirCategoria($('#c-estab').value);
+    if(s){
+      if(!rapidas.includes(s)) $('#c-cat-mais').value = s;
+      escolherCat(s);
+    }
   });
   $$('#modal-comprovante input, #modal-comprovante select').forEach(el=>{
     el.addEventListener('input', ()=>el.classList.remove('campo-alerta'));
@@ -1696,6 +1785,7 @@ function abrirConfirmacaoComprovante(lido, previa){
   $('#c-cancelar').addEventListener('click', fecharModal);
   $('#c-form').addEventListener('click', ()=>passarComprovanteParaFormulario(false));
   $('#c-lancar').addEventListener('click', ()=>passarComprovanteParaFormulario(true));
+  if(!lido.valor) setTimeout(()=>$('#c-valor').focus(), 300);
 }
 
 async function passarComprovanteParaFormulario(lancar){
@@ -1703,17 +1793,19 @@ async function passarComprovanteParaFormulario(lancar){
   const data = $('#c-data').value;
   const hora = $('#c-hora').value;
   const estab = $('#c-estab').value.trim().toLocaleUpperCase('pt-BR');
-  const cnpj = $('#c-cnpj').value.replace(/\D/g,'');
+  let cnpj = $('#c-cnpj').value.replace(/\D/g,'');
   const cat = $('#c-cat').value;
   const tipo = tipoSeguro($('#c-tipo').value);
+  const abrir = ()=>{ const d = $('.cf-detalhes'); if(d) d.open = true; };
 
   if(lancar){
-    if(!valor || valor <= 0){ toast('Informe o valor da compra','erro'); $('#c-valor').focus(); return; }
-    if(!data){ toast('Informe a data da compra','erro'); $('#c-data').focus(); return; }
-    if(!hora){ toast('Informe o horário','erro'); $('#c-hora').focus(); return; }
-    if(!estab){ toast('Informe o estabelecimento','erro'); $('#c-estab').focus(); return; }
-    if(cnpj && !cnpjValido(cnpj)){ toast('CNPJ inválido: corrija ou deixe em branco','erro'); $('#c-cnpj').focus(); return; }
-    if(!cat){ toast('Selecione uma categoria','erro'); $('#c-cat').focus(); return; }
+    if(!valor || valor <= 0){ toast('Digite o valor','erro'); $('#c-valor').focus(); return; }
+    if(!estab){ toast('Digite o nome da loja','erro'); $('#c-estab').focus(); return; }
+    if(!cat){ toast('Toque numa categoria','erro'); $('#c-chips').scrollIntoView({block:'center'}); return; }
+    if(!data || !hora){ abrir(); toast('Informe a data e o horário','erro'); (data ? $('#c-hora') : $('#c-data')).focus(); return; }
+    if(cnpj && !cnpjValido(cnpj)){ abrir(); toast('CNPJ não confere: corrija ou apague','erro'); $('#c-cnpj').focus(); return; }
+  }else if(cnpj && !cnpjValido(cnpj)){
+    cnpj = '';
   }
 
   setModoCompra('avista');
