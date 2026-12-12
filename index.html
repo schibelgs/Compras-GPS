@@ -583,10 +583,8 @@ aplicarTema();
       <datalist id="lista-estab"></datalist>
     </div>
 
-    <div class="field">
-      <label for="cnpj">CNPJ (opcional)</label>
-      <input type="text" id="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off" maxlength="18">
-    </div>
+    <!-- CNPJ não aparece no formulário: é preenchido só pela leitura da foto -->
+    <input type="hidden" id="cnpj">
 
     <div class="field">
       <label for="tipo">Tipo de despesa *</label>
@@ -1498,7 +1496,6 @@ function mascaraCnpj(el){
   if(!el) return;
   el.addEventListener('input', ()=>{ el.value = formatarCnpj(el.value); });
 }
-mascaraCnpj($('#cnpj'));
 
 const OCR_BASE = new URL('vendor/tesseract/', location.href).href;
 let ocrWorkerPromise = null;
