@@ -1134,7 +1134,7 @@ function atualizarResumoParcela(){
 }
 
 /* ==================== GPS ==================== */
-$('#btn-gps').addEventListener('click', ()=>capturarGPS('novo'));
+$('#btn-gps').addEventListener('click', ()=>capturarGPS('novo').catch(()=>{}));
 
 async function buscarEndereco(lat, lon){
   try{
@@ -1147,23 +1147,29 @@ async function buscarEndereco(lat, lon){
   }catch(e){ return ''; }
 }
 
-function capturarGPS(contexto){
+/* Devolve uma Promise: resolve com {lat, lon, ...} assim que a posição chega
+   (o endereço é preenchido depois) e rejeita com a mensagem de erro. */
+let gpsEmAndamento = null;
+function capturarGPS(contexto, silencioso){
+  return new Promise((resolve, reject)=>{
   const ehEdicao = contexto === 'edicao';
   const box = ehEdicao ? $('#e-gps-box') : $('#gps-box');
   const txt = ehEdicao ? $('#e-gps-txt') : $('#gps-txt');
-  if(!box || !txt) return;
+  if(!box || !txt){ reject(new Error('GPS indisponível')); return; }
 
   if(!navigator.geolocation){
     box.className = 'gps-box erro';
     txt.innerHTML = '<strong>GPS indisponível</strong>Este navegador não suporta geolocalização.';
-    toast('Geolocalização não suportada','erro');
+    if(!silencioso) toast('Geolocalização não suportada','erro');
+    reject(new Error('Este aparelho não fornece localização.'));
     return;
   }
 
   if(!window.isSecureContext){
     box.className = 'gps-box erro';
     txt.innerHTML = '<strong>HTTPS necessário</strong>O GPS só funciona em conexão segura (HTTPS).';
-    toast('O GPS exige HTTPS','erro');
+    if(!silencioso) toast('O GPS exige HTTPS','erro');
+    reject(new Error('O GPS só funciona em conexão segura (HTTPS).'));
     return;
   }
 
@@ -1178,6 +1184,7 @@ function capturarGPS(contexto){
          gravado também nos lançamentos registrados enquanto ele era buscado. */
       const alvo = { lat, lon, endereco:'', registros:[] };
       if(ehEdicao){ gpsEdicao = alvo; } else { gpsAtual = alvo; }
+      resolve(alvo);
 
       box.className = 'gps-box ok';
       txt.innerHTML = '<strong>Localização capturada</strong>'+lat.toFixed(6)+', '+lon.toFixed(6)+
@@ -1199,19 +1206,30 @@ function capturarGPS(contexto){
       txt.innerHTML = '<strong>Localização capturada</strong>'+
         (alvo.endereco || lat.toFixed(6)+', '+lon.toFixed(6))+
         '<br><span style="font-size:11px;opacity:.7">'+lat.toFixed(6)+', '+lon.toFixed(6)+'</span>';
-      toast('Localização capturada','ok');
+      if(!silencioso) toast('Localização capturada','ok');
     },
     err => {
       box.className = 'gps-box erro';
       let msg = 'Não foi possível capturar a localização.';
-      if(err.code === 1) msg = 'Permissão de localização negada. Autorize no navegador.';
+      if(err.code === 1) msg = 'Localização bloqueada. No iPhone: Ajustes > Privacidade e Segurança > Serviços de Localização > Sites do Safari > Ao Usar o App.';
       if(err.code === 2) msg = 'Localização indisponível. Verifique se o GPS está ligado.';
       if(err.code === 3) msg = 'Tempo esgotado ao capturar a localização.';
       txt.innerHTML = '<strong>GPS não capturado</strong>'+msg;
-      toast(msg,'erro');
+      if(!silencioso) toast(msg,'erro');
+      reject(new Error(msg));
     },
     { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
   );
+  });
+}
+
+/* garante a localização do formulário de registro: usa a já capturada ou pega agora */
+function garantirGPS(silencioso){
+  if(gpsAtual) return Promise.resolve(gpsAtual);
+  if(!gpsEmAndamento){
+    gpsEmAndamento = capturarGPS('novo', silencioso).finally(()=>{ gpsEmAndamento = null; });
+  }
+  return gpsEmAndamento;
 }
 
 /* ==================== AUDITORIA ==================== */
@@ -1228,6 +1246,7 @@ async function registrarAuditoria(acao, idDespesa, detalhe, antes, depois){
 /* ==================== REGISTRAR COMPRA ==================== */
 $('#btn-registrar').addEventListener('click', registrarCompra);
 let salvandoCompra = false;
+let ultimoLancamentoId = null;
 
 async function registrarCompra(){
   /* trava contra duplo toque enquanto o registro anterior ainda está sendo salvo */
@@ -1235,6 +1254,7 @@ async function registrarCompra(){
   const btn = $('#btn-registrar');
   salvandoCompra = true;
   btn.disabled = true;
+  ultimoLancamentoId = null;
   try{ await registrarCompraInterno(); }
   finally{ salvandoCompra = false; btn.disabled = false; }
 }
@@ -1255,10 +1275,17 @@ async function registrarCompraInterno(){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(dataCompra)){ toast('Informe a data da compra','erro'); $('#data-compra').focus(); return; }
   if(cnpj && !cnpjValido(cnpj)){ toast('CNPJ inválido: corrija ou deixe em branco','erro'); $('#cnpj').focus(); return; }
 
+  /* GPS obrigatório: se ainda não foi capturado, captura agora */
+  let gps = gpsAtual;
+  if(!gps){
+    toast('Pegando a localização...','');
+    try{ gps = await garantirGPS(true); }
+    catch(err){ toast('Sem GPS não dá para lançar. '+err.message,'erro'); return null; }
+  }
+
   const agora = new Date();
   const momentoCompra = new Date(dataCompra+'T'+horaCompra+':00');
   const eraPrazo = modoCompra === 'prazo';
-  const gps = gpsAtual;
   const base = {
     categoria, estabelecimento, tipo, obs,
     cnpj,
@@ -1287,6 +1314,7 @@ async function registrarCompraInterno(){
       await dbPut('despesas', reg);
       despesas.push(reg);
       if(gps) gps.registros.push(reg.id);
+      ultimoLancamentoId = reg.id;
       await registrarAuditoria('criar', reg.id, brl(valor)+' em '+estabelecimento, null, reg);
       toast('Compra registrada: '+brl(valor),'ok');
     }else{
@@ -1569,8 +1597,9 @@ async function lerComprovante(img, aoProgresso){
 
 $('#btn-foto').addEventListener('click', ()=>{
   $('#file-foto').click();
-  /* vai preparando o leitor enquanto você tira a foto */
+  /* enquanto você tira a foto: prepara o leitor e já pega a localização */
   obterOcr().catch(()=>{});
+  garantirGPS(true).catch(()=>{});
 });
 /* baixa o leitor em segundo plano (uma vez; depois fica no cache) para a 1ª foto não demorar */
 setTimeout(()=>{
@@ -1618,6 +1647,34 @@ $('#file-foto').addEventListener('change', async e=>{
     const previa = recortarImagem(img, 0, 0, img.naturalWidth, img.naturalHeight, 900).canvas.toDataURL('image/jpeg', 0.6);
     const lido = await lerComprovante(img, (txt, p)=>{ if(p >= 0.5) fase = 1; status(txt, p); });
     if(minha !== leituraAtual) return;
+    const sug = dadosSugeridos(lido);
+    /* leu tudo e sabe a categoria: lança direto, sem perguntar nada */
+    /* mesmo comprovante já lançado (valor, data e hora iguais)? então não lança de novo sozinho */
+    const repetido = lido.valor && lido.data && lido.hora && despesas.some(d=>
+      Math.abs(d.valor - lido.valor) < 0.005 && (d.dataCompra || d.data) === lido.data && horaBR(d.timestamp) === lido.hora);
+    if(repetido){
+      abrirConfirmacaoComprovante(lido, previa);
+      toast('Este comprovante parece já ter sido lançado. Confira antes de lançar de novo.','erro');
+      return;
+    }
+    if(lido.valor && lido.data && lido.hora && sug.nome && sug.cat && (lido.cnpjStatus === 'ok' || !lido.cnpj)){
+      status('Pegando a localização...', 1);
+      try{ await garantirGPS(true); }
+      catch(errGps){
+        if(minha !== leituraAtual) return;
+        abrirConfirmacaoComprovante(lido, previa);
+        toast('Sem GPS não dá para lançar. '+errGps.message,'erro');
+        return;
+      }
+      if(minha !== leituraAtual) return;
+      preencherFormularioComprovante({ valor:lido.valor, data:lido.data, hora:lido.hora, estab:sug.nome,
+        cnpj:lido.cnpj, cat:sug.cat, tipo:sug.tipo });
+      fecharModal();
+      await registrarCompra();
+      const id = ultimoLancamentoId;
+      if(id) toast('Lançado '+brl(lido.valor)+' · '+sug.nome+' · '+sug.cat, 'ok', { rotulo:'Editar', fn:()=>abrirEdicao(id) });
+      return;
+    }
     abrirConfirmacaoComprovante(lido, previa);
   }catch(err){
     console.error(err);
@@ -1673,12 +1730,28 @@ function categoriasRapidas(sugerida){
   return [...new Set([sugerida, ...porUso].filter(Boolean))].slice(0, 6);
 }
 
-function abrirConfirmacaoComprovante(lido, previa){
+/* nome, categoria e tipo: da última compra no mesmo CNPJ, senão pelo nome lido */
+function dadosSugeridos(lido){
   const anterior = lido.cnpjStatus !== 'invalido' ? ultimaCompraPorCnpj(lido.cnpj) : null;
   const nome = anterior ? anterior.estabelecimento : lido.nome;
   const catAnt = anterior && categorias.includes(anterior.categoria) ? anterior.categoria : '';
-  const sugerida = catAnt || sugerirCategoria(nome);
-  const tipo = anterior ? tipoSeguro(anterior.tipo) : tipoSeguro($('#tipo').value);
+  return { nome, cat: catAnt || sugerirCategoria(nome), tipo: anterior ? tipoSeguro(anterior.tipo) : tipoSeguro($('#tipo').value) };
+}
+
+function preencherFormularioComprovante(c){
+  setModoCompra('avista');
+  $('#valor').value = c.valor ? c.valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
+  if(c.data) $('#data-compra').value = c.data;
+  if(c.hora) $('#hora-compra').value = c.hora;
+  $('#estabelecimento').value = c.estab || '';
+  $('#cnpj').value = formatarCnpj(c.cnpj && cnpjValido(c.cnpj) ? c.cnpj : '');
+  if(c.cat) $('#categoria').value = c.cat;
+  $('#tipo').value = tipoSeguro(c.tipo);
+}
+
+function abrirConfirmacaoComprovante(lido, previa){
+  const sug = dadosSugeridos(lido);
+  const nome = sug.nome, sugerida = sug.cat, tipo = sug.tipo;
   const valorTxt = lido.valor ? lido.valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
   const data = lido.data || '', hora = lido.hora || '';
   /* só abre os detalhes sozinho se faltou data/hora ou o CNPJ lido não confere */
@@ -1808,14 +1881,7 @@ async function passarComprovanteParaFormulario(lancar){
     cnpj = '';
   }
 
-  setModoCompra('avista');
-  $('#valor').value = valor ? valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
-  if(data) $('#data-compra').value = data;
-  if(hora) $('#hora-compra').value = hora;
-  $('#estabelecimento').value = estab;
-  $('#cnpj').value = formatarCnpj(cnpj);
-  if(cat) $('#categoria').value = cat;
-  $('#tipo').value = tipo;
+  preencherFormularioComprovante({ valor, data, hora, estab, cnpj, cat, tipo });
   fecharModal();
 
   if(lancar){
@@ -2157,7 +2223,7 @@ function abrirEdicao(id){
   maiusculas($('#e-obs'));
   mascaraCnpj($('#e-cnpj'));
   $('#e-cancelar').addEventListener('click', fecharModal);
-  $('#e-gps').addEventListener('click', ()=>capturarGPS('edicao'));
+  $('#e-gps').addEventListener('click', ()=>capturarGPS('edicao').catch(()=>{}));
   $('#modal-edit').addEventListener('click', e=>{ if(e.target.id==='modal-edit') fecharModal(); });
   $('#e-salvar').addEventListener('click', salvarEdicao);
 
