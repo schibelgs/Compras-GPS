@@ -1841,7 +1841,7 @@ function categoriasRapidas(sugerida){
   const uso = {};
   despesas.forEach(d=>{ uso[d.categoria] = (uso[d.categoria]||0) + 1; });
   const porUso = categorias.filter(c=>c !== 'Outros').sort((x,y)=>(uso[y]||0)-(uso[x]||0));
-  return [...new Set([sugerida, ...porUso].filter(Boolean))].slice(0, 6);
+  return categoriasOrdenadas([...new Set([sugerida, ...porUso].filter(Boolean))].slice(0, 6));
 }
 
 /* nome, categoria e tipo: da última compra no mesmo CNPJ, senão pelo nome lido */
@@ -1913,7 +1913,7 @@ function abrirConfirmacaoComprovante(lido, previa){
         ${rapidas.map(c=>`<button type="button" class="cf-chip${c===sugerida?' ativo':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
         <select id="c-cat-mais" class="cf-chip cf-mais" aria-label="Outra categoria">
           <option value="">Outra...</option>
-          ${categorias.filter(c=>!rapidas.includes(c)).map(c=>`<option>${esc(c)}</option>`).join('')}
+          ${categoriasOrdenadas().filter(c=>!rapidas.includes(c)).map(c=>`<option>${esc(c)}</option>`).join('')}
         </select>
       </div>
       <input type="hidden" id="c-cat" value="${esc(sugerida)}">
@@ -2304,7 +2304,7 @@ function abrirEdicao(id){
       </div>
 
       <div class="field"><label>Categoria *</label>
-        <select id="e-cat">${categorias.map(c=>`<option ${c===d.categoria?'selected':''}>${esc(c)}</option>`).join('')}</select>
+        <select id="e-cat">${categoriasOrdenadas().map(c=>`<option ${c===d.categoria?'selected':''}>${esc(c)}</option>`).join('')}</select>
       </div>
 
       <div class="field"><label>Estabelecimento *</label>
@@ -3255,7 +3255,7 @@ function abrirCategorias(){
         <button class="btn btn-primario" id="cat-add-btn" type="button">Adicionar</button>
       </div>
       <div id="cat-lista">
-        ${categorias.map(c=>{
+        ${categoriasOrdenadas().map(c=>{
           const n = uso[c]||0, padrao = CATEGORIAS_PADRAO.includes(c);
           return `<div class="cat-item">
             <span style="display:flex;align-items:center;gap:10px;min-width:0">
@@ -3345,8 +3345,15 @@ function preencherCategoriasMantendo(){
 }
 
 /* ==================== SELECTS ==================== */
+/* categorias em ordem alfabética para exibir ("Outros" sempre por último);
+   a ordem salva (que define as cores) não muda */
+function categoriasOrdenadas(lista){
+  return [...(lista || categorias)].sort((a,b)=>
+    (a === 'Outros') - (b === 'Outros') || a.localeCompare(b, 'pt-BR', { sensitivity:'base' }));
+}
+
 function preencherCategorias(){
-  const opts = categorias.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  const opts = categoriasOrdenadas().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('#categoria').innerHTML = '<option value="">Selecione uma categoria</option>'+opts;
   $('#f-cat').innerHTML = '<option value="">Todas</option>'+opts;
   $('#m-cat').innerHTML = '<option value="">Todas</option>'+opts;
