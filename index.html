@@ -802,13 +802,32 @@ aplicarTema();
 
 <script>
 /* ==================== CONFIG ==================== */
+/* Mesmas categorias de despesa do Financeiro da representação (mesma grafia,
+   em maiúsculas), porque o app alimenta o Financeiro. */
 const CATEGORIAS_PADRAO = [
-  'Alimentação','Combustível','Hospedagem','Pedágio','Estacionamento',
-  'Farmácia','Supermercado','Alimentação (Restaurante)','Manutenção',
-  'Despesas profissionais','Flores e presentes','Transporte (Uber, táxi, ônibus)',
-  'Casa e utilidades','Contas fixas','Saúde (consultas e exames)','Vestuário',
-  'Lazer','Educação','Material de trabalho','Outros'
+  'COMBUSTÍVEL','ALIMENTAÇÃO','SUPERMERCADO','HOSPEDAGEM','PEDÁGIOS',
+  'MANUTENÇÃO DE VEÍCULOS','SAÚDE','MORADIA','TELEFONE E INTERNET','ASSINATURAS',
+  'VIAGENS','IMPOSTOS E TAXAS','SERVIÇOS PROFISSIONAIS','OUTRAS DESPESAS','MAÇONARIA',
+  'ESPORTES','BARBEIRO','ESTACIONAMENTO','FARMÁCIA','ALIMENTAÇÃO (RESTAURANTE)',
+  'FLORES E PRESENTES','TRANSPORTE (UBER, TÁXI, ÔNIBUS)','CASA E UTILIDADES','CONTAS FIXAS','VESTUÁRIO',
+  'LAZER','EDUCAÇÃO','MATERIAL DE TRABALHO'
 ];
+const CATEGORIA_OUTRAS = 'OUTRAS DESPESAS';
+/* nomes antigos do app que mudaram para o nome do Financeiro */
+const CATEGORIAS_ANTIGAS = {
+  'PEDÁGIO':'PEDÁGIOS', 'MANUTENÇÃO':'MANUTENÇÃO DE VEÍCULOS', 'DESPESAS PROFISSIONAIS':'SERVIÇOS PROFISSIONAIS',
+  'SAÚDE (CONSULTAS E EXAMES)':'SAÚDE', 'OUTROS':'OUTRAS DESPESAS'
+};
+/* converte qualquer categoria antiga/em minúsculas para a do Financeiro; as que
+   você criou e não existem lá ficam como estão (nenhum lançamento se perde) */
+function migrarCategoria(c){
+  const t = String(c||'').trim();
+  if(!t) return CATEGORIA_OUTRAS;
+  const up = t.toLocaleUpperCase('pt-BR');
+  if(CATEGORIAS_ANTIGAS[up]) return CATEGORIAS_ANTIGAS[up];
+  if(CATEGORIAS_PADRAO.includes(up)) return up;
+  return t;
+}
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
   'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
@@ -1812,21 +1831,24 @@ function ultimaCompraPorCnpj(cnpj){
 
 /* sugestão de categoria pelo nome da loja (só usa categorias que existem no app) */
 const PALAVRAS_CATEGORIA = [
-  [/FLOR|FLORICULT|PRESENTE|BIJU/, 'Flores e presentes'],
-  [/POSTO|COMBUST|AUTO ?POSTO|PETRO|SHELL|IPIRANGA|\bBR\b/, 'Combustível'],
-  [/FARMA|DROGA|DROGARIA|PAGUE ?MENOS/, 'Farmácia'],
-  [/SUPERMERC|MERCADO|ATACAD|ASSAI|HORTIFRUTI|SACOL|MERCEARIA/, 'Supermercado'],
-  [/RESTAUR|LANCH|PIZZ|CHURRASC|BAR\b|CAFE|PADARIA|PANIFIC|SORVET|BURGER|GRILL|COZINHA/, 'Alimentação (Restaurante)'],
-  [/HOTEL|POUSADA|HOSTEL|FLAT|MOTEL/, 'Hospedagem'],
-  [/ESTACION|PARKING|ESTAPAR/, 'Estacionamento'],
-  [/PEDAGIO|PEDÁGIO|CONCESSION|VIA ?BAHIA|ECOVIA/, 'Pedágio'],
-  [/OFICINA|MECANIC|PNEU|AUTO ?PECA|AUTOPECA|LAVA ?JATO|BORRACH/, 'Manutenção'],
-  [/UBER|99 ?TAXI|TAXI|TÁXI|VIACAO|VIAÇÃO|RODOVIARIA|PASSAGE/, 'Transporte (Uber, táxi, ônibus)'],
-  [/CLINIC|LABORAT|HOSPITAL|ODONTO|MEDIC|EXAME/, 'Saúde (consultas e exames)'],
-  [/MODA|CONFEC|CALCAD|ROUPA|BOUTIQUE|TEXTIL/, 'Vestuário'],
-  [/PAPELAR|LIVRAR|ESCOLA|CURSO|COLEGIO/, 'Educação'],
-  [/CONSTRU|MATERIAIS|FERRAG|ELETRIC|MOVEIS|MAGAZINE|UTILIDADE|CASA /, 'Casa e utilidades'],
-  [/CINEMA|TEATRO|SHOW|INGRESSO|CLUBE|PARQUE/, 'Lazer']
+  [/FLOR|FLORICULT|PRESENTE|BIJU/, 'FLORES E PRESENTES'],
+  [/POSTO|COMBUST|AUTO ?POSTO|PETRO|SHELL|IPIRANGA|\bBR\b/, 'COMBUSTÍVEL'],
+  [/FARMA|DROGA|DROGARIA|PAGUE ?MENOS/, 'FARMÁCIA'],
+  [/SUPERMERC|MERCADO|ATACAD|ASSAI|HORTIFRUTI|SACOL|MERCEARIA/, 'SUPERMERCADO'],
+  [/RESTAUR|LANCH|PIZZ|CHURRASC|BAR\b|CAFE|PADARIA|PANIFIC|SORVET|BURGER|GRILL|COZINHA/, 'ALIMENTAÇÃO (RESTAURANTE)'],
+  [/HOTEL|POUSADA|HOSTEL|FLAT|MOTEL/, 'HOSPEDAGEM'],
+  [/ESTACION|PARKING|ESTAPAR/, 'ESTACIONAMENTO'],
+  [/PEDAGIO|PEDÁGIO|CONCESSION|VIA ?BAHIA|ECOVIA/, 'PEDÁGIOS'],
+  [/OFICINA|MECANIC|PNEU|AUTO ?PECA|AUTOPECA|LAVA ?JATO|BORRACH/, 'MANUTENÇÃO DE VEÍCULOS'],
+  [/UBER|99 ?TAXI|TAXI|TÁXI|VIACAO|VIAÇÃO|RODOVIARIA|PASSAGE/, 'TRANSPORTE (UBER, TÁXI, ÔNIBUS)'],
+  [/CLINIC|LABORAT|HOSPITAL|ODONTO|MEDIC|EXAME/, 'SAÚDE'],
+  [/BARBEAR|BARBER|BARBEIRO/, 'BARBEIRO'],
+  [/ACADEMIA|ESPORT|FUTEBOL|TENIS|NATACAO|CROSSFIT/, 'ESPORTES'],
+  [/TELECOM|\bCLARO\b|\bVIVO\b|\bTIM\b|INTERNET|PROVEDOR|FIBRA/, 'TELEFONE E INTERNET'],
+  [/MODA|CONFEC|CALCAD|ROUPA|BOUTIQUE|TEXTIL/, 'VESTUÁRIO'],
+  [/PAPELAR|LIVRAR|ESCOLA|CURSO|COLEGIO/, 'EDUCAÇÃO'],
+  [/CONSTRU|MATERIAIS|FERRAG|ELETRIC|MOVEIS|MAGAZINE|UTILIDADE|CASA /, 'CASA E UTILIDADES'],
+  [/CINEMA|TEATRO|SHOW|INGRESSO|CLUBE|PARQUE/, 'LAZER']
 ];
 function sugerirCategoria(nome){
   const n = String(nome||'').toUpperCase();
@@ -1840,7 +1862,7 @@ function sugerirCategoria(nome){
 function categoriasRapidas(sugerida){
   const uso = {};
   despesas.forEach(d=>{ uso[d.categoria] = (uso[d.categoria]||0) + 1; });
-  const porUso = categorias.filter(c=>c !== 'Outros').sort((x,y)=>(uso[y]||0)-(uso[x]||0));
+  const porUso = categorias.filter(c=>c !== CATEGORIA_OUTRAS).sort((x,y)=>(uso[y]||0)-(uso[x]||0));
   return categoriasOrdenadas([...new Set([sugerida, ...porUso].filter(Boolean))].slice(0, 6));
 }
 
@@ -3134,7 +3156,7 @@ function sanearDespesa(o){
     data: o.data,
     timestamp: isNaN(ts) ? new Date(o.data+'T12:00:00').toISOString() : ts.toISOString(),
     estabelecimento: o.estabelecimento,
-    categoria: typeof o.categoria === 'string' && o.categoria.trim() ? o.categoria.trim() : 'Outros',
+    categoria: migrarCategoria(o.categoria),
     tipo: tipoSeguro(o.tipo),
     obs: typeof o.obs === 'string' ? o.obs : '',
     endereco: typeof o.endereco === 'string' ? o.endereco : '',
@@ -3201,7 +3223,7 @@ $('#file-backup').addEventListener('change', async e=>{
       auditoria = logs.sort((a,b)=>b.quando.localeCompare(a.quando));
     }
 
-    const catsArquivo = Array.isArray(dados.categorias) ? dados.categorias.filter(c=>typeof c === 'string' && c.trim()).map(c=>c.trim()) : [];
+    const catsArquivo = Array.isArray(dados.categorias) ? dados.categorias.filter(c=>typeof c === 'string' && c.trim()).map(migrarCategoria) : [];
     categorias = [...new Set([...CATEGORIAS_PADRAO, ...catsArquivo, ...validas.map(d=>d.categoria)])];
     await salvarCategorias();
     preencherCategorias();
@@ -3345,11 +3367,11 @@ function preencherCategoriasMantendo(){
 }
 
 /* ==================== SELECTS ==================== */
-/* categorias em ordem alfabética para exibir ("Outros" sempre por último);
+/* categorias em ordem alfabética para exibir ("OUTRAS DESPESAS" sempre por último);
    a ordem salva (que define as cores) não muda */
 function categoriasOrdenadas(lista){
   return [...(lista || categorias)].sort((a,b)=>
-    (a === 'Outros') - (b === 'Outros') || a.localeCompare(b, 'pt-BR', { sensitivity:'base' }));
+    (a === CATEGORIA_OUTRAS) - (b === CATEGORIA_OUTRAS) || a.localeCompare(b, 'pt-BR', { sensitivity:'base' }));
 }
 
 function preencherCategorias(){
@@ -3483,7 +3505,8 @@ async function init(){
       r.onsuccess = ()=>res(r.result);
       r.onerror = ()=>res(null);
     });
-    if(cfg && cfg.valor) categorias = [...new Set([...CATEGORIAS_PADRAO, ...cfg.valor])];
+    /* lista salva: nomes antigos viram os do Financeiro; as que você criou continuam */
+    if(cfg && Array.isArray(cfg.valor)) categorias = [...new Set([...CATEGORIAS_PADRAO, ...cfg.valor.map(migrarCategoria)])];
 
     const cfgTema = await new Promise(res=>{
       const r = tx('config').get('tema');
@@ -3505,7 +3528,8 @@ async function init(){
     });
 
     const extras = [...new Set(despesas.map(d=>d.categoria).filter(c=>c && !categorias.includes(c)))];
-    if(extras.length){ categorias = [...categorias, ...extras]; salvarCategorias(); }
+    if(extras.length) categorias = [...categorias, ...extras];
+    salvarCategorias();
 
     const porId = new Map(brutos.filter(Boolean).map(b=>[b.id, JSON.stringify(b)]));
     const alterados = despesas.filter(d=>JSON.stringify(d) !== porId.get(d.id));
