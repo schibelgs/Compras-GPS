@@ -945,6 +945,9 @@ function hojeISO(){
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 
+/* compra não pode ter data depois de hoje (datas ISO comparam como texto) */
+function dataFutura(iso){ return !!iso && iso > hojeISO(); }
+
 function mesISO(dt){
   return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');
 }
@@ -1399,6 +1402,7 @@ async function registrarCompraInterno(){
   if(!categoria){ toast('Selecione uma categoria','erro'); $('#categoria').focus(); return; }
   if(!estabelecimento){ toast('Informe o estabelecimento','erro'); $('#estabelecimento').focus(); return; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(dataCompra)){ toast('Informe a data da compra','erro'); $('#data-compra').focus(); return; }
+  if(dataFutura(dataCompra)){ toast('A data da compra está no futuro ('+dataBR(dataCompra)+'). Corrija.','erro'); $('#data-compra').focus(); return; }
   if(cnpj && !cnpjValido(cnpj)){ toast('CNPJ inválido: corrija ou deixe em branco','erro'); $('#cnpj').focus(); return; }
 
   /* GPS obrigatório: se ainda não foi capturado, captura agora */
@@ -1588,15 +1592,19 @@ function extrairComprovante(texto){
     }
   }
 
-  /* Data dd/mm/aa ou dd/mm/aaaa */
+  /* Data dd/mm/aa ou dd/mm/aaaa. Ano lido errado (ex.: 26 virando 82) dá uma data
+     futura ou de mais de 1 ano atrás: fica vazia, para o app pedir em vez de lançar */
+  const umAnoAtras = new Date(); umAnoAtras.setFullYear(umAnoAtras.getFullYear()-1);
+  const dataMinima = dataISO(umAnoAtras);
   const RE_DATA = /\b(\d{2})\s*[\/.\-]\s*(\d{2})\s*[\/.\-]\s*(\d{4}|\d{2})\b/g;
   let m;
   while((m = RE_DATA.exec(tudo)) && !r.data){
     const dia = +m[1], mes = +m[2]; let ano = +m[3];
     if(m[3].length === 2) ano += 2000;
-    if(dia>=1 && dia<=31 && mes>=1 && mes<=12 && ano>=2000 && ano<=2099){
+    if(dia>=1 && dia<=31 && mes>=1 && mes<=12){
       const dt = new Date(ano, mes-1, dia);
-      if(dt.getDate() === dia) r.data = ano+'-'+String(mes).padStart(2,'0')+'-'+String(dia).padStart(2,'0');
+      const lida = dataISO(dt);
+      if(dt.getDate() === dia && lida >= dataMinima && !dataFutura(lida)) r.data = lida;
     }
   }
 
@@ -2031,6 +2039,7 @@ async function passarComprovanteParaFormulario(lancar){
     if(!estab){ toast('Digite o nome da loja','erro'); $('#c-estab').focus(); return; }
     if(!cat){ toast('Toque numa categoria','erro'); $('#c-chips').scrollIntoView({block:'center'}); return; }
     if(!data || !hora){ abrir(); toast('Informe a data e o horário','erro'); (data ? $('#c-hora') : $('#c-data')).focus(); return; }
+    if(dataFutura(data)){ abrir(); toast('A data da compra está no futuro ('+dataBR(data)+'). Corrija.','erro'); $('#c-data').focus(); return; }
     if(cnpj && !cnpjValido(cnpj)){ abrir(); toast('CNPJ não confere: corrija ou apague','erro'); $('#c-cnpj').focus(); return; }
   }else if(cnpj && !cnpjValido(cnpj)){
     cnpj = '';
@@ -2412,6 +2421,8 @@ async function salvarEdicao(){
   if(cnpjEd && !cnpjValido(cnpjEd)){ toast('CNPJ inválido: corrija ou deixe em branco','erro'); return; }
   if(!estab){ toast('Informe o estabelecimento','erro'); return; }
   if(!data){ toast('Informe a data','erro'); return; }
+  /* parcela tem vencimento futuro; compra à vista não */
+  if(d.forma !== 'prazo' && dataFutura(data)){ toast('A data da compra está no futuro ('+dataBR(data)+'). Corrija.','erro'); return; }
   if(!hora){ toast('Informe o horário','erro'); return; }
 
   const antes = JSON.parse(JSON.stringify(d));
@@ -2424,6 +2435,7 @@ async function salvarEdicao(){
   d.cnpj = cnpjEd;
   d.tipo = tipoSeguro($('#e-tipo').value);
   d.data = data;
+  if(d.forma !== 'prazo') d.dataCompra = data;
   d.timestamp = dt.toISOString();
   d.obs = $('#e-obs').value.trim().toLocaleUpperCase('pt-BR');
   d.lat = gpsEdicao ? gpsEdicao.lat : null;
