@@ -3,7 +3,10 @@
    (o cache é só reserva para uso offline). Por isso uma versão nova publicada
    aparece sem precisar trocar CACHE_VERSION; troque-o apenas se mudar a lista
    APP_SHELL ou quiser forçar a limpeza do cache antigo. */
-const CACHE_VERSION = 'controle-despesas-mobile-v13';
+const CACHE_VERSION = 'controle-despesas-mobile-v14';
+/* O leitor de comprovantes (~15 MB na rede) fica num cache próprio, para não ser
+   baixado de novo a cada versão do app. Troque o número só se trocar os arquivos. */
+const CACHE_LEITOR = 'leitor-comprovantes-v1';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   './vendor/leaflet/leaflet.css', './vendor/leaflet/leaflet.js', './vendor/chartjs/chart.umd.min.js',
   './vendor/leaflet/images/marker-icon.png', './vendor/leaflet/images/marker-icon-2x.png',
@@ -20,7 +23,8 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith('controle-despesas-') && key !== CACHE_VERSION)
+    await Promise.all(keys.filter(key => (key.startsWith('controle-despesas-') && key !== CACHE_VERSION)
+      || (key.startsWith('leitor-comprovantes-') && key !== CACHE_LEITOR))
       .map(key => caches.delete(key)));
     await self.clients.claim();
   })());
@@ -47,10 +51,9 @@ self.addEventListener('fetch', event => {
         return (await cache.match(request)) || (await cache.match('./index.html')) || Response.error();
       })());
     } else if (url.pathname.includes('/vendor/')) {
-      /* Bibliotecas em vendor/ não mudam entre publicações: cache primeiro
-         (evita baixar de novo os ~4 MB do leitor de comprovantes). */
+      /* Bibliotecas em vendor/ não mudam entre publicações: cache primeiro. */
       event.respondWith((async () => {
-        const cache = await caches.open(CACHE_VERSION);
+        const cache = await caches.open(url.pathname.includes('/vendor/paddleocr/') ? CACHE_LEITOR : CACHE_VERSION);
         const cached = await cache.match(request);
         if (cached) return cached;
         try {

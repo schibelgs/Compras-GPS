@@ -1517,9 +1517,10 @@ async function registrarCompraInterno(){
 }
 
 /* ==================== LER COMPROVANTE (FOTO) ==================== */
-/* A leitura (OCR) roda inteira no aparelho com o Tesseract em vendor/tesseract:
-   a foto não sai do celular e não há custo. Na primeira vez baixa ~5 MB, que
-   ficam guardados para as próximas leituras (inclusive sem internet). */
+/* A leitura (OCR) roda inteira no aparelho: a foto não sai do celular e não há
+   custo. O leitor principal é o PP-OCRv6 (vendor/paddleocr, ~15 MB baixados uma
+   vez). O Tesseract (vendor/tesseract) é só reserva para aparelhos em que o
+   principal não abre; o que ele lê sempre passa pela tela de conferência. */
 function cnpjValido(v){
   const d = String(v||'').replace(/\D/g,'');
   if(d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
@@ -1540,90 +1541,143 @@ function formatarCnpj(v){
   return s;
 }
 
-/* Extrai os campos do texto lido de um comprovante de maquininha (Cielo, Rede,
-   Stone, GetNet...). Nunca inventa: o que não for encontrado volta vazio. */
+/* letras que o leitor troca por números quando estão no meio de números */
+const trocarLetras = s => s.replace(/[OQD]/g,'0').replace(/[IL|]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2');
+
+/* Data dd/mm/aa ou dd/mm/aaaa na linha. O ano só pode ser o da última vez em que
+   aquele dia aconteceu: se foi lido outro (ex.: 26 virando 82), é corrigido e a
+   data volta marcada como ajustada. */
+function acharData(linha){
+  const re = /(\d{2})\s?[\/.\-]\s?(\d{2})\s?[\/.\-1I|]\s?(20\d{2}|\d{2})/g;
+  let m;
+  while((m = re.exec(linha))){
+    const antes = linha.slice(0, m.index);
+    /* continuação de outro número com pontuação (CNPJ, telefone) não é data */
+    if(/\d[.\/\-]$/.test(antes) || /^\d{0,2}[.\/\-]\d/.test(linha.slice(m.index+m[0].length))){ re.lastIndex = m.index+1; continue; }
+    const dia = +m[1], mes = +m[2], ano = +m[3] + (m[3].length === 2 ? 2000 : 0);
+    if(dia < 1 || dia > 31 || mes < 1 || mes > 12){ re.lastIndex = m.index+1; continue; }
+    const hoje = new Date();
+    let certo = 0;
+    for(let a = hoje.getFullYear(); a > hoje.getFullYear()-5 && !certo; a--){
+      const dt = new Date(a, mes-1, dia);
+      if(dt.getDate() === dia && !dataFutura(dataISO(dt))) certo = a;
+    }
+    if(!certo) continue;
+    /* comprovante do ano passado lido certo (até 1 ano atrás) já é o "certo" acima */
+    return { data: dataISO(new Date(certo, mes-1, dia)), ajustada: ano !== certo, ini: m.index, fim: m.index+m[0].length };
+  }
+  return null;
+}
+function acharHora(s){
+  const m = s.match(/(?:^|[^\d:])([01]\d|2[0-3])\s?[:H]\s?([0-5]\d)(?!\d)/);
+  return m ? m[1]+':'+m[2] : '';
+}
+
+const RE_UF = /[\s\/\-,.](AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\W*$/;
+const RE_ENDERECO = /^(R|RUA|AV|AVN|AVENIDA|PC|PCA|PRA[CÇ]A|ROD|RODOVIA|TV|TRAV|TRAVESSA|AL|ALAMEDA|EST|ESTRADA|LOT|QD|QUADRA|BAIRRO|LARGO|KM)[\s.:]|^RUA|^AVENIDA|\bCEP\b|\bBAIRRO\b|\bCENTRO\b.*\d/;
+const RE_NAO_NOME = /\bVIA\b|^VIA|CLIENTE|ESTABELEC|CR[EÉ]DITO|D[EÉ]BITO|\bVISA\b|^VISA|MASTER|\bELO\b|HIPER|AMEX|AMERICAN|MAESTRO|\bD[O0]C\b|\bAUT\b|\bAUT[O0]\s?[:=.]|\bAUTORIZ|\bP[O0]S\b|VAL[O0]R|T[O0]TAL|\bAID\b|^AID|REIMPR|\bCIELO\b|\bREDE\b|\bSTONE\b|GETNET|PAG ?SEGURO|PAG ?BANK|SAFRA ?PAY|MERCADO ?PAGO|SUMUP|INFINITE ?PAY|\bTON\b|SIPAG|VERO\b|LARANJINHA|\bITA[UÚ]\b|POWERED|C[O0]MPR[O0]VANTE|APROVAD|SENHA|\bNSU\b|\bTERM|\bCV\b|\bEC\b|\bSN\d|\bDATA\b|\bHORA\b|PARCEL|\bARQC\b|DOCUMENTO|FISCAL|CUPOM|DANFE|NFC|CONSUMIDOR|INDICADO|\bEXIJA\b|\bTIPO\b|\bPIX\b|VENDA|TRANSA[CÇ]|CONTACTLESS|APROXIMA|INSCRI|\bI\.?E\.?:|\bCPF\b|TELEFONE|\bTEL\b|\bFONE\b|WWW|HTTP|OBRIGAD|\bCART[AÃ]O\b|SEU NEG[OÓ]CIO|JUNTOS/;
+const limparNome = s => s.replace(/[^A-ZÀ-Ü0-9&.\-' ]/g,' ').replace(/\s+/g,' ').replace(/^[^A-ZÀ-Ü0-9]+/,'').replace(/[\s.\-']+$/,'').trim();
+function pareceNome(s){
+  const letras = (s.match(/[A-ZÀ-Ü]/g)||[]).length;
+  return letras >= 3 && letras/s.replace(/\s/g,'').length >= 0.6 && !RE_NAO_NOME.test(s) && !RE_ENDERECO.test(s) && !RE_UF.test(' '+s);
+}
+
+/* Extrai os campos do texto lido (Cielo, Rede, Stone, Getnet, PagBank, cupom...).
+   Nunca inventa: o que não for encontrado volta vazio. */
 function extrairComprovante(texto){
   const linhas = String(texto||'').toUpperCase().split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
-  const r = { valor:0, data:'', hora:'', cnpj:'', cnpjStatus:'', nome:'', parcelado:false, debito:false };
+  const r = { valor:0, valorDuvida:false, data:'', dataAjustada:false, hora:'', cnpj:'', cnpjStatus:'', nome:'', nomeFraco:false, parcelado:false, debito:false };
   const tudo = linhas.join('\n');
 
-  /* CNPJ: 5 grupos de dígitos (2.3.3/4-2); tolera um dígito a mais lido por engano */
-  const RE_CNPJ = /(\d{2,3})\s*[.,]?\s*(\d{3,4})\s*[.,]?\s*(\d{3,4})\s*[\/|]?\s*(\d{4,5})\s*[-–—]?\s*(\d{2,3})/;
+  /* CNPJ: 5 grupos de dígitos (2.3.3/4-2). Vale o que passa nos dígitos verificadores;
+     tolera um dígito a mais lido por engano */
+  const D = '[\\dOQDILSBZ|]';
+  const RE_CNPJ = new RegExp('('+D+'{2,3})\\s?[.,]?\\s?('+D+'{3,4})\\s?[.,]?\\s?('+D+'{3,4})\\s?[\\/|1]?\\s?('+D+'{4,5})\\s?[-–—.]?\\s?('+D+'{2,3})(?!\\d)');
   const TAM = [2,3,3,4,2];
-  let linhaCnpj = -1, posCnpj = -1;
-  for(let i=0;i<linhas.length && !r.cnpj;i++){
-    const m = linhas[i].match(RE_CNPJ);
-    if(!m) continue;
-    const grupos = m.slice(1,6);
-    const junto = grupos.join('');
-    const temRotulo = /C\s?[NM][PFR]?\s?[JIL1]|CNPJ/.test(linhas[i]);
-    if(junto.length === 14){
-      if(!temRotulo && !cnpjValido(junto)) continue;
-      r.cnpj = junto; r.cnpjStatus = cnpjValido(junto) ? 'ok' : 'invalido';
-    }else{
-      /* um grupo veio com dígito sobrando: testa removendo cada dígito dele */
+  let linhaCnpj = -1, posCnpj = -1, fimCnpj = -1;
+  for(let i=0;i<linhas.length && r.cnpjStatus !== 'ok';i++){
+    const rot = linhas[i].match(/[CG]\s?[NMH]\s?[PFR]?\s?[JIL1D]\s?[:;.=]?\s?(?=[\dOI])|CNPJ\S?/);
+    const ini = rot ? rot.index+rot[0].length : 0;
+    const m = linhas[i].slice(ini).match(RE_CNPJ);
+    if(!m){ if(rot && /CNPJ/.test(rot[0]) && linhaCnpj < 0){ linhaCnpj = i; posCnpj = rot.index; fimCnpj = linhas[i].length; } continue; }
+    if((m[0].match(/\d/g)||[]).length < 10) continue;
+    const grupos = m.slice(1,6).map(trocarLetras), junto = grupos.join('');
+    let cnpj = '', status = '';
+    if(junto.length === 14 && cnpjValido(junto)){ cnpj = junto; status = 'ok'; }
+    else{
       const validos = new Set();
-      grupos.forEach((g,gi)=>{
+      if(junto.length === 15) grupos.forEach((g,gi)=>{
         if(g.length !== TAM[gi]+1) return;
         for(let k=0;k<g.length;k++){
           const c = grupos.map((x,xi)=> xi===gi ? x.slice(0,k)+x.slice(k+1) : x).join('');
-          if(c.length === 14 && cnpjValido(c)) validos.add(c);
+          if(cnpjValido(c)) validos.add(c);
         }
       });
-      if(validos.size === 1){ r.cnpj = [...validos][0]; r.cnpjStatus = 'corrigido'; }
-      else if(temRotulo){ r.cnpj = junto.slice(0,14); r.cnpjStatus = 'invalido'; }
+      if(validos.size === 1){ cnpj = [...validos][0]; status = 'corrigido'; }
+      else if(rot || /\d\.\d{3}\.\d{3}\/\d{4}/.test(m[0])){ cnpj = junto.slice(0,14); status = 'invalido'; }
       else continue;
     }
-    linhaCnpj = i; posCnpj = m.index;
+    if(r.cnpjStatus && status === 'invalido') continue;
+    r.cnpj = cnpj; r.cnpjStatus = status;
+    linhaCnpj = i; posCnpj = rot ? rot.index : ini+m.index; fimCnpj = ini+m.index+m[0].length;
   }
 
-  /* Razão social: na mesma linha antes do rótulo CNPJ (Rede) ou na linha seguinte (Cielo) */
-  const IGNORAR = /VIA\s|CLIENTE|ESTABELEC|CR[EÉ]DITO|D[EÉ]BITO|VISA|MASTER|\bELO\b|HIPER|AMEX|\bDOC\b|AUTO?\b|\bPOS\b|VALOR|TOTAL|CNPJ|\bAID\b|REIMPRESS|CIELO|\bREDE\b|STONE|GETNET|PAGSEGURO|SAFRA|LARANJINHA|ITA[UÚ]|POWERED|COMPROVANTE|APROVAD|SENHA/;
-  const limparNome = s => s.replace(/[^A-ZÀ-Ü0-9&.\-' ]/g,' ').replace(/\s+/g,' ').replace(/^[^A-ZÀ-Ü]+/,'').replace(/[\s.\-']+$/,'').trim();
-  const pareceNome = s => { const letras = (s.match(/[A-ZÀ-Ü]/g)||[]).length; return letras >= 3 && letras/s.replace(/\s/g,'').length >= 0.6 && !IGNORAR.test(s); };
+  /* Razão social: ao lado do CNPJ (Rede), embaixo (Cielo) ou em cima (Stone, Getnet, PagBank) */
+  const nomeDe = i => { const c = limparNome(linhas[i]||''); return c && pareceNome(c) ? c : ''; };
   if(linhaCnpj >= 0){
-    /* tira o rótulo "CNPJ:" (que o leitor às vezes troca por ENPI, CNFI...) */
-    const antes = limparNome(linhas[linhaCnpj].slice(0,posCnpj).trim()
-      .replace(/(^|\s)\S{2,6}\s*:\s*$/,'').replace(/(^|\s)[CE]\s?[NM]\S{1,3}$/,''));
-    if(antes && pareceNome(antes)) r.nome = antes;
-    for(let i=linhaCnpj+1;i<Math.min(linhas.length,linhaCnpj+3) && !r.nome;i++){
-      const c = limparNome(linhas[i]);
-      if(c && pareceNome(c)) r.nome = c;
+    const lado = [linhas[linhaCnpj].slice(0,posCnpj), linhas[linhaCnpj].slice(fimCnpj)].map(limparNome)
+      .find(c=>pareceNome(c) && !/^[A-Z]{0,2}\s?[NMH]?\s?[PF]\s?[JIL1D]?$|^CN.{0,2}$/.test(c));
+    const depois = nomeDe(linhaCnpj+1), antes = nomeDe(linhaCnpj-1);
+    if(lado) r.nome = lado;
+    else if(depois && (!antes || /CIELO|C[O0]NTA|P[O0]S=/.test(tudo))) r.nome = depois;
+    else r.nome = antes || nomeDe(linhaCnpj+2) || nomeDe(linhaCnpj-2);
+  }
+  if(!r.nome){
+    /* sem CNPJ para se guiar: a 1ª linha com cara de nome, mas pedindo conferência */
+    for(let i=0;i<linhas.length && !r.nome;i++){
+      const c = nomeDe(i);
+      if(c && c.replace(/[^A-ZÀ-Ü]/g,'').length >= 5){ r.nome = c; r.nomeFraco = true; }
     }
   }
 
-  /* Data dd/mm/aa ou dd/mm/aaaa. Ano lido errado (ex.: 26 virando 82) dá uma data
-     futura ou de mais de 1 ano atrás: fica vazia, para o app pedir em vez de lançar */
-  const umAnoAtras = new Date(); umAnoAtras.setFullYear(umAnoAtras.getFullYear()-1);
-  const dataMinima = dataISO(umAnoAtras);
-  const RE_DATA = /\b(\d{2})\s*[\/.\-]\s*(\d{2})\s*[\/.\-]\s*(\d{4}|\d{2})\b/g;
-  let m;
-  while((m = RE_DATA.exec(tudo)) && !r.data){
-    const dia = +m[1], mes = +m[2]; let ano = +m[3];
-    if(m[3].length === 2) ano += 2000;
-    if(dia>=1 && dia<=31 && mes>=1 && mes<=12){
-      const dt = new Date(ano, mes-1, dia);
-      const lida = dataISO(dt);
-      if(dt.getDate() === dia && lida >= dataMinima && !dataFutura(lida)) r.data = lida;
-    }
+  /* Data e hora: a hora fica na mesma linha da data ou na vizinha */
+  let linhaData = -1, resto = '';
+  for(let i=0;i<linhas.length && !r.data;i++){
+    if(i === linhaCnpj || /VENC|VALID|NASC/.test(linhas[i])) continue;
+    const d = acharData(linhas[i]);
+    if(d){ r.data = d.data; r.dataAjustada = d.ajustada; linhaData = i; resto = linhas[i].slice(d.fim)+' '+linhas[i].slice(0,d.ini); }
   }
-
-  /* Hora hh:mm ou hhHmm */
-  const mh = tudo.match(/\b([01]\d|2[0-3])\s*[:H]\s*([0-5]\d)\b/);
-  if(mh) r.hora = mh[1]+':'+mh[2];
+  if(linhaData >= 0) r.hora = acharHora(resto) || acharHora(linhas[linhaData+1]||'') || acharHora(linhas[linhaData-1]||'');
+  for(let i=0;i<linhas.length && !r.hora;i++) r.hora = acharHora(linhas[i]);
 
   /* Valor: depois de "R$" (lido às vezes como RS/R5) ou na linha de VALOR/TOTAL */
-  const DIN = '(\\d{1,3}(?:[.\\s]\\d{3})*\\s?,\\s?\\d{2})(?!\\d)';
-  const paraNumero = s => parseFloat(s.replace(/[.\s]/g,'').replace(',','.')) || 0;
-  let mv = tudo.match(new RegExp('R\\s?[$S5]\\s*:?\\s*'+DIN));
-  if(!mv){
-    for(let i=0;i<linhas.length && !mv;i++){
-      if(/VALOR|TOTAL/.test(linhas[i])){
-        mv = (linhas[i]+' '+(linhas[i+1]||'')).match(new RegExp(DIN));
-      }
-    }
+  const DIN = '(\\d{1,3}(?:[.,]\\s?\\d{3})+|\\d{1,6})\\s?[.,]\\s?(\\d{2})(?![\\d\\/%]|[.,]\\d)';
+  const reCifra = new RegExp('R\\s?[$S5§]\\s*[:=]?\\s*'+DIN), reSolto = new RegExp('(?:^|[^\\d.,\\/])'+DIN);
+  const RUIM = /TROCO|DESCONTO|SALDO|TRIBUT|IMPOSTO|ICMS|TAXA|UNIT|LIMITE|SUB ?T[O0]TAL|JUROS|ENTRADA/;
+  const RE_ROTULO = /VAL[O0]R|T[O0]TAL|PAGO|PAGAR/;
+  const achados = [];
+  linhas.forEach((l,i)=>{
+    if(i === linhaCnpj && posCnpj < 2) return;
+    const cifra = l.match(reCifra), m = cifra || l.match(reSolto);
+    if(!m || (!cifra && acharData(l) && !RE_ROTULO.test(l))) return;
+    const valor = parseFloat(m[1].replace(/\D/g,'')+'.'+m[2]);
+    if(!valor) return;
+    let peso = cifra ? 4 : 0;
+    if(RE_ROTULO.test(l)) peso += 3;
+    else if(!cifra && RE_ROTULO.test(linhas[i-1]||'') && !reSolto.test(linhas[i-1])) peso += 2;
+    if(/T[O0]TAL/.test(l)) peso += 1;
+    /* cupom com desconto: o que vale é o valor pago, não o total */
+    if(/A PAGAR|PAGO/.test(l)) peso += 2;
+    if(RUIM.test(l)) peso -= 5;
+    if(/\b\d{1,2}\s?X\b|PARCELA/.test(l)) peso -= 2;
+    if(peso > 0) achados.push({ valor, peso });
+  });
+  if(achados.length){
+    const melhor = Math.max(...achados.map(a=>a.peso));
+    const top = [...new Set(achados.filter(a=>a.peso === melhor).map(a=>a.valor))];
+    r.valor = Math.max(...top);
+    r.valorDuvida = top.length > 1;
   }
-  if(mv) r.valor = paraNumero(mv[1]);
 
   r.parcelado = /PARCELAD/.test(tudo);
   r.debito = /D[EÉ]BITO/.test(tudo);
@@ -1635,33 +1689,40 @@ function mascaraCnpj(el){
   el.addEventListener('input', ()=>{ el.value = formatarCnpj(el.value); });
 }
 
-const OCR_BASE = new URL('vendor/tesseract/', location.href).href;
-let ocrWorkerPromise = null;
-let ocrLogger = null;
+/* ---- leitor principal (worker) ---- */
+const LEITOR_BASE = new URL('vendor/paddleocr/', location.href).href;
+const LEITOR_ARQUIVOS = ['leitor.js','ort.min.mjs','ort-wasm-simd-threaded.wasm','det.onnx','rec.onnx','caracteres.txt'];
+let leitorPromise = null;
 let leituraAtual = 0;
 
-function carregarScript(src){
-  return new Promise((ok, falha)=>{
-    const s = document.createElement('script');
-    s.src = src; s.onload = ok; s.onerror = ()=>falha(new Error('Falha ao carregar '+src));
-    document.head.appendChild(s);
-  });
-}
-
-function obterOcr(){
-  if(!ocrWorkerPromise){
-    ocrWorkerPromise = (async ()=>{
-      if(!window.Tesseract) await carregarScript(OCR_BASE+'tesseract.min.js');
-      return Tesseract.createWorker('por', 1, {
-        workerPath: OCR_BASE+'worker.min.js',
-        corePath: OCR_BASE,
-        langPath: OCR_BASE+'lang',
-        gzip: true,
-        logger: m=>{ if(ocrLogger) ocrLogger(m); }
-      });
-    })().catch(e=>{ ocrWorkerPromise = null; throw e; });
+function obterLeitor(){
+  if(!leitorPromise){
+    leitorPromise = new Promise((ok, falha)=>{
+      const w = new Worker(LEITOR_BASE+'leitor.js', { type:'module' });
+      const pedidos = new Map();
+      let seq = 0;
+      const cair = e=>{ w.terminate(); leitorPromise = null; falha(e); pedidos.forEach(p=>p.falha(e)); pedidos.clear(); };
+      w.onerror = e=>cair(new Error('leitor: '+(e.message||'não abriu')));
+      w.onmessage = ({ data:m })=>{
+        if(m.pronto === false) return cair(new Error('leitor: '+m.erro));
+        if(m.pronto) return ok({
+          ler(canvas, { amostra=0, progresso=null }={}){
+            const px = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+            return new Promise((ok2, falha2)=>{
+              pedidos.set(++seq, { ok:ok2, falha:falha2, progresso });
+              w.postMessage({ id:seq, pixels:px.data.buffer, w:px.width, h:px.height, amostra }, [px.data.buffer]);
+            });
+          }
+        });
+        const p = pedidos.get(m.id);
+        if(!p) return;
+        if(m.progresso){ if(p.progresso) p.progresso(m.progresso); return; }
+        pedidos.delete(m.id);
+        if(m.erro) p.falha(new Error(m.erro)); else p.ok(m.caixas);
+      };
+    });
   }
-  return ocrWorkerPromise;
+  return leitorPromise;
 }
 
 /* abre a foto (o <img> já respeita a rotação gravada pelo iPhone) */
@@ -1688,63 +1749,222 @@ function recortarImagem(img, sx, sy, sw, sh, max){
   return { canvas:c, fator };
 }
 
-/* junta duas leituras: fica com o que cada uma leu melhor */
-function juntarLeituras(a, b){
-  const nota = { ok:3, corrigido:2, invalido:1, '':0 };
-  const cnpjDe = (nota[b.cnpjStatus]||0) >= (nota[a.cnpjStatus]||0) ? b : a;
-  return {
-    valor: b.valor || a.valor,
-    data: b.data || a.data,
-    hora: b.hora || a.hora,
-    cnpj: cnpjDe.cnpj, cnpjStatus: cnpjDe.cnpjStatus,
-    nome: b.nome || a.nome,
-    parcelado: a.parcelado || b.parcelado,
-    debito: a.debito || b.debito
+/* tira sombras e clareia papel apagado: divide cada ponto pelo tom do papel em volta */
+function igualarLuz(canvas){
+  const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+  const im = ctx.getImageData(0, 0, W, H), p = im.data, B = 32;
+  const bw = Math.ceil(W/B)+1, bh = Math.ceil(H/B)+1, claro = new Float32Array(bw*bh), escuro = new Float32Array(bw*bh);
+  for(let by=0;by<bh;by++) for(let bx=0;bx<bw;bx++){
+    const v = [];
+    for(let y=Math.max(0,(by-1)*B);y<Math.min(H,(by+1)*B);y+=3) for(let x=Math.max(0,(bx-1)*B);x<Math.min(W,(bx+1)*B);x+=3){
+      const o = (y*W+x)*4; v.push(p[o]*.3+p[o+1]*.59+p[o+2]*.11);
+    }
+    v.sort((a,b)=>a-b);
+    claro[by*bw+bx] = v.length ? v[(v.length*.85)|0] : 200;
+    escuro[by*bw+bx] = v.length ? v[(v.length*.03)|0] : 0;
+  }
+  const pega = (m,fx,fy)=>{ const x=fx|0,y=fy|0,dx=fx-x,dy=fy-y,i=y*bw+x; return (m[i]*(1-dx)+m[i+1]*dx)*(1-dy)+(m[i+bw]*(1-dx)+m[i+bw+1]*dx)*dy; };
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const o = (y*W+x)*4, c = pega(claro,x/B,y/B), e = pega(escuro,x/B,y/B);
+    /* só estica o contraste onde há tinta; em papel liso evita realçar a textura */
+    const base = Math.min(e, c-50);
+    const g = ((p[o]*.3+p[o+1]*.59+p[o+2]*.11)-base)/(c-base)*225+20;
+    p[o] = p[o+1] = p[o+2] = g;
+  }
+  ctx.putImageData(im, 0, 0);
+}
+
+/* Acha o texto na foto: onde está, para que lado está virado e o tamanho da letra */
+async function localizarTexto(leitor, img){
+  let p, caixas = [];
+  /* foto reduzida basta para achar o papel; se ele estiver muito longe, tenta maior */
+  for(const lado of [800, 1440]){
+    p = recortarImagem(img, 0, 0, img.naturalWidth, img.naturalHeight, lado);
+    caixas = (await leitor.ler(p.canvas, { amostra:7 })).filter(c=>c.larg > c.alt*1.5);
+    if(caixas.length >= 5 && caixas.some(c=>c.texto && Math.max(c.conf, c.confInv) > .75)) break;
+  }
+  if(!caixas.length) return null;
+  const dif = (a,b)=>{ let d = a-b; while(d > Math.PI/2) d -= Math.PI; while(d < -Math.PI/2) d += Math.PI; return d; };
+  /* inclinação do papel: a que junta mais linhas de texto que o leitor consegue ler */
+  const peso = c => c.larg*(c.texto === undefined ? .3 : Math.max(c.conf, c.confInv)**2);
+  let ang = 0, melhor = -1;
+  caixas.forEach(c=>{
+    const s = caixas.reduce((t,o)=>t+(Math.abs(dif(o.ang,c.ang)) < .14 ? peso(o) : 0), 0);
+    if(s > melhor){ melhor = s; ang = c.ang; }
+  });
+  const alinhadas = caixas.filter(c=>Math.abs(dif(c.ang,ang)) < .14);
+  const total = alinhadas.reduce((t,c)=>t+peso(c), 0);
+  ang += alinhadas.reduce((t,c)=>t+dif(c.ang,ang)*peso(c), 0)/total;
+  /* de cabeça para baixo? compara a confiança lendo nos dois sentidos */
+  let direito = 0;
+  alinhadas.forEach(c=>{
+    if(c.texto === undefined) return;
+    const virada = Math.abs(c.ang-ang) > Math.PI/2 ? -1 : 1;
+    direito += virada*(c.conf-c.confInv)*Math.min(c.larg, 300);
+  });
+  if(direito < 0) ang += Math.PI;
+  const c = Math.cos(ang), s = Math.sin(ang), alts = alinhadas.map(a=>a.alt).sort((a,b)=>a-b);
+  const alt = alts[alts.length>>1];
+  let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;
+  alinhadas.forEach(a=>{
+    const u = a.cx*c+a.cy*s, v = -a.cx*s+a.cy*c;
+    u0 = Math.min(u0,u-a.larg/2); u1 = Math.max(u1,u+a.larg/2); v0 = Math.min(v0,v-a.alt/2); v1 = Math.max(v1,v+a.alt/2);
+  });
+  const folga = alt*1.5;
+  u0 -= folga; u1 += folga; v0 -= folga*1.5; v1 += folga*1.5;
+  const u = (u0+u1)/2, v = (v0+v1)/2, k = 1/p.fator;
+  return { ang, cx:(u*c-v*s)*k, cy:(u*s+v*c)*k, larg:(u1-u0)*k, alt:(v1-v0)*k, letra:alt*k };
+}
+
+/* recorta o comprovante já endireitado, com a linha de texto na altura pedida */
+function endireitar(img, area, alturaLinha){
+  const esc = Math.min(alturaLinha/area.letra, 3, 1900/Math.max(area.larg, area.alt));
+  const c = document.createElement('canvas');
+  c.width = Math.max(32, Math.round(area.larg*esc)); c.height = Math.max(32, Math.round(area.alt*esc));
+  const ctx = c.getContext('2d', { willReadFrequently:true });
+  ctx.fillStyle = '#bbb'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(c.width/2, c.height/2); ctx.scale(esc, esc); ctx.rotate(-area.ang); ctx.translate(-area.cx, -area.cy);
+  ctx.drawImage(img, 0, 0);
+  return c;
+}
+
+/* junta as caixas em linhas, de cima para baixo e da esquerda para a direita */
+function montarLinhas(caixas){
+  const boas = caixas.filter(c=>c.texto && c.conf >= .55 && Math.abs(c.ang) < .35).sort((a,b)=>a.cy-b.cy);
+  const linhas = [];
+  boas.forEach(c=>{
+    const l = linhas.find(l=>{
+      const viz = l.reduce((m,o)=>Math.abs(o.cx-c.cx) < Math.abs(m.cx-c.cx) ? o : m);
+      return Math.abs(viz.cy-c.cy) < Math.min(viz.alt, c.alt)*.45 && l.every(o=>Math.abs(o.cx-c.cx) > (o.larg+c.larg)*.35);
+    });
+    if(l) l.push(c); else linhas.push([c]);
+  });
+  return linhas.map(l=>l.sort((a,b)=>a.cx-b.cx).map(c=>c.texto).join(' ')).join('\n');
+}
+
+/* Compara as leituras campo a campo: vale o resultado que mais se repetiu.
+   `confirmados` diz quais campos saíram iguais em pelo menos duas leituras. */
+function juntarLeituras(leituras){
+  const votar = (campo, serve = l=>l[campo])=>{
+    const votos = new Map();
+    leituras.forEach(l=>{ if(serve(l)) votos.set(l[campo], (votos.get(l[campo])||0)+1); });
+    const ordem = [...votos].sort((a,b)=>b[1]-a[1]);
+    if(!ordem.length) return { v:'', ok:false };
+    return { v:ordem[0][0], ok:ordem[0][1] >= 2 && (!ordem[1] || ordem[1][1] < ordem[0][1]) };
   };
+  const de = (campo, v)=>leituras.filter(l=>l[campo] === v);
+  const valor = votar('valor'), data = votar('data'), hora = votar('hora');
+  const nome = leituras.some(l=>l.nome && !l.nomeFraco) ? votar('nome', l=>l.nome && !l.nomeFraco) : votar('nome');
+  let cnpj = { v:'' }, cnpjStatus = '';
+  for(const st of ['ok','corrigido','invalido']){
+    if(cnpjStatus) break;
+    cnpj = votar('cnpj', l=>l.cnpjStatus === st);
+    if(cnpj.v) cnpjStatus = st;
+  }
+  const c = { valor: valor.ok && !de('valor', valor.v).some(l=>l.valorDuvida), data: data.ok, hora: hora.ok, nome: nome.ok };
+  /* ano corrigido pelo app: só confia se a compra é recente */
+  if(data.v && de('data', data.v).every(l=>l.dataAjustada) && (Date.now()-new Date(data.v+'T12:00')) > 45*864e5) c.data = false;
+  return {
+    valor: valor.v || 0, data: data.v, hora: hora.v,
+    cnpj: cnpj.v, cnpjStatus,
+    nome: nome.v, nomeFraco: !!nome.v && de('nome', nome.v).every(l=>l.nomeFraco),
+    parcelado: leituras.some(l=>l.parcelado), debito: leituras.some(l=>l.debito),
+    confirmados: c, seguro: c.valor && c.data && c.hora
+  };
+}
+
+/* Lê o comprovante pelo menos duas vezes, com tamanhos e luz diferentes, até valor,
+   data e hora saírem iguais em duas leituras (no máximo quatro) */
+async function lerComprovante(img, aoProgresso){
+  let leitor;
+  try{ leitor = await obterLeitor(); }
+  catch(e){ console.warn(e); return lerComTesseract(img, aoProgresso); }
+  aoProgresso('Procurando o comprovante...', 0.05);
+  const area = await localizarTexto(leitor, img);
+  if(!area) return juntarLeituras([]);
+  const leituras = [];
+  const modos = [[40,false],[32,true],[52,true],[28,false]];
+  for(let i=0;i<modos.length;i++){
+    const c = endireitar(img, area, modos[i][0]);
+    if(modos[i][1]) igualarLuz(c);
+    const ini = [.15,.5,.75,.88][i], fim = [.5,.75,.88,1][i];
+    const txt = i === 0 ? 'Lendo...' : i === 1 ? 'Conferindo...' : 'Conferindo de novo...';
+    const texto = montarLinhas(await leitor.ler(c, { progresso: p=>aoProgresso(txt, ini+(fim-ini)*p) }));
+    leituras.push(extrairComprovante(texto));
+    if(window.DEPURAR_LEITURA) console.log(texto);
+    const j = juntarLeituras(leituras);
+    if(j.seguro && j.nome && !j.nomeFraco && (j.cnpjStatus === 'ok' || i >= 2)) return j;
+  }
+  return juntarLeituras(leituras);
+}
+
+/* ---- leitor reserva (Tesseract) ---- */
+const OCR_BASE = new URL('vendor/tesseract/', location.href).href;
+let ocrWorkerPromise = null;
+
+function carregarScript(src){
+  return new Promise((ok, falha)=>{
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = ()=>falha(new Error('Falha ao carregar '+src));
+    document.head.appendChild(s);
+  });
+}
+
+function obterOcr(){
+  if(!ocrWorkerPromise){
+    ocrWorkerPromise = (async ()=>{
+      if(!window.Tesseract) await carregarScript(OCR_BASE+'tesseract.min.js');
+      return Tesseract.createWorker('por', 1, {
+        workerPath: OCR_BASE+'worker.min.js',
+        corePath: OCR_BASE,
+        langPath: OCR_BASE+'lang',
+        gzip: true
+      });
+    })().catch(e=>{ ocrWorkerPromise = null; throw e; });
+  }
+  return ocrWorkerPromise;
 }
 
 /* 1ª passada na foto inteira para achar onde está o papel; 2ª passada só no
    comprovante recortado e ampliado (o fundo da mesa atrapalha a leitura) */
-async function lerComprovante(img, aoProgresso){
+async function lerComTesseract(img, aoProgresso){
+  aoProgresso('Preparando o leitor...', 0.05);
   const worker = await obterOcr();
-  const W = img.naturalWidth, H = img.naturalHeight;
-  aoProgresso('Lendo...', 0.05);
-  const p1 = recortarImagem(img, 0, 0, W, H, 1200);
+  aoProgresso('Lendo...', 0.2);
+  const p1 = recortarImagem(img, 0, 0, img.naturalWidth, img.naturalHeight, 1200);
   const r1 = (await worker.recognize(p1.canvas)).data;
-  const leitura1 = extrairComprovante(r1.text);
-  /* a 1ª leitura já trouxe tudo com CNPJ válido: não precisa da 2ª passada */
-  if(leitura1.valor && leitura1.data && leitura1.hora && leitura1.cnpjStatus === 'ok' && leitura1.nome) return leitura1;
+  const leituras = [extrairComprovante(r1.text)];
   const palavras = (r1.words||[]).filter(w=>w.confidence >= 70 && /[A-Z0-9]{2,}/i.test(w.text));
-  if(palavras.length < 3) return leitura1;
-  /* margem generosa: linhas em fonte grande (ex.: o valor) às vezes ficam fora
-     das palavras lidas com confiança na 1ª passada */
-  const k = 1/p1.fator;
-  let x0 = Math.min(...palavras.map(w=>w.bbox.x0)), y0 = Math.min(...palavras.map(w=>w.bbox.y0));
-  let x1 = Math.max(...palavras.map(w=>w.bbox.x1)), y1 = Math.max(...palavras.map(w=>w.bbox.y1));
-  const mx = Math.max(30, (x1-x0)*0.12), my = Math.max(40, (y1-y0)*0.6);
-  x0 = Math.max(0, x0-mx); y0 = Math.max(0, y0-my);
-  x1 = Math.min(p1.canvas.width, x1+mx); y1 = Math.min(p1.canvas.height, y1+my);
-  aoProgresso('Quase lá...', 0.5);
-  const p2 = recortarImagem(img, x0*k, y0*k, (x1-x0)*k, (y1-y0)*k, 1800);
-  const r2 = (await worker.recognize(p2.canvas)).data;
-  return juntarLeituras(leitura1, extrairComprovante(r2.text));
+  if(palavras.length >= 3){
+    /* margem generosa: linhas em fonte grande (ex.: o valor) às vezes ficam fora
+       das palavras lidas com confiança na 1ª passada */
+    const k = 1/p1.fator;
+    let x0 = Math.min(...palavras.map(w=>w.bbox.x0)), y0 = Math.min(...palavras.map(w=>w.bbox.y0));
+    let x1 = Math.max(...palavras.map(w=>w.bbox.x1)), y1 = Math.max(...palavras.map(w=>w.bbox.y1));
+    const mx = Math.max(30, (x1-x0)*0.12), my = Math.max(40, (y1-y0)*0.6);
+    x0 = Math.max(0, x0-mx); y0 = Math.max(0, y0-my);
+    x1 = Math.min(p1.canvas.width, x1+mx); y1 = Math.min(p1.canvas.height, y1+my);
+    aoProgresso('Quase lá...', 0.6);
+    const p2 = recortarImagem(img, x0*k, y0*k, (x1-x0)*k, (y1-y0)*k, 1800);
+    leituras.unshift(extrairComprovante((await worker.recognize(p2.canvas)).data.text));
+  }
+  return { ...juntarLeituras(leituras), confirmados:{}, seguro:false };
 }
 
 $('#btn-foto').addEventListener('click', ()=>{
   $('#file-foto').click();
   /* enquanto você tira a foto: prepara o leitor e já pega a localização */
-  obterOcr().catch(()=>{});
+  obterLeitor().catch(()=>{});
   garantirGPS(true).catch(()=>{});
 });
 /* baixa o leitor em segundo plano (uma vez; depois fica no cache) para a 1ª foto não demorar */
 setTimeout(()=>{
   const con = navigator.connection;
   if(!navigator.onLine || (con && (con.saveData || /2g/.test(con.effectiveType||'')))) return;
-  if(localStorage.getItem('ocr-baixado') === OCR_BASE) return;
-  const simd = (()=>{ try{ return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11])); }catch(e){ return false; } })();
-  Promise.all(['tesseract.min.js','worker.min.js', simd ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js', 'lang/por.traineddata.gz']
-    .map(f=>fetch(OCR_BASE+f).then(r=>{ if(!r.ok) throw 0; return r.blob(); })))
-    .then(()=>localStorage.setItem('ocr-baixado', OCR_BASE)).catch(()=>{});
+  if(localStorage.getItem('leitor-baixado') === LEITOR_BASE) return;
+  Promise.all(LEITOR_ARQUIVOS.map(f=>fetch(LEITOR_BASE+f).then(r=>{ if(!r.ok) throw 0; return r.blob(); })))
+    .then(()=>localStorage.setItem('leitor-baixado', LEITOR_BASE)).catch(()=>{});
 }, 6000);
 $('#file-foto').addEventListener('change', async e=>{
   const file = e.target.files[0];
@@ -1769,18 +1989,12 @@ $('#file-foto').addEventListener('change', async e=>{
     if(t) t.textContent = txt;
     if(b && p != null) b.style.width = Math.round(p*100)+'%';
   };
-  let fase = 0;
-  ocrLogger = m=>{
-    if(m.status === 'recognizing text') status(fase ? 'Quase lá...' : 'Lendo...', fase*0.5 + (m.progress||0)*0.5);
-    else if(/traineddata/.test(m.status||'')) status('Baixando o leitor (só na primeira vez)...', null);
-    else if(/core|initializ/.test(m.status||'')) status('Preparando o leitor...', null);
-  };
 
   try{
     const img = await abrirImagem(file);
     if(minha !== leituraAtual) return;
     const previa = recortarImagem(img, 0, 0, img.naturalWidth, img.naturalHeight, 900).canvas.toDataURL('image/jpeg', 0.6);
-    const lido = await lerComprovante(img, (txt, p)=>{ if(p >= 0.5) fase = 1; status(txt, p); });
+    const lido = await lerComprovante(img, status);
     if(minha !== leituraAtual) return;
     /* espera um pouco pelo GPS para reconhecer a loja pelo local */
     if(!gpsAtual){
@@ -1789,7 +2003,6 @@ $('#file-foto').addEventListener('change', async e=>{
       if(minha !== leituraAtual) return;
     }
     const sug = dadosSugeridos(lido);
-    /* leu tudo e sabe a categoria: lança direto, sem perguntar nada */
     /* mesmo comprovante já lançado (valor, data e hora iguais)? então não lança de novo sozinho */
     const repetido = lido.valor && lido.data && lido.hora && despesas.some(d=>
       Math.abs(d.valor - lido.valor) < 0.005 && (d.dataCompra || d.data) === lido.data && horaBR(d.timestamp) === lido.hora);
@@ -1798,7 +2011,9 @@ $('#file-foto').addEventListener('change', async e=>{
       toast('Este comprovante parece já ter sido lançado. Confira antes de lançar de novo.','erro');
       return;
     }
-    if(lido.valor && lido.data && lido.hora && sug.nome && sug.cat && (lido.cnpjStatus === 'ok' || !lido.cnpj)){
+    /* valor, data e hora iguais em duas leituras, loja e categoria conhecidas: lança
+       direto, sem perguntar nada. Se ficou dúvida, abre a tela com o campo marcado. */
+    if(lido.seguro && sug.nome && sug.cat && sug.confiavel){
       status('Pegando a localização...', 1);
       try{ await garantirGPS(true); }
       catch(errGps){
@@ -1876,29 +2091,42 @@ function categoriasRapidas(sugerida){
 
 /* nome, categoria e tipo: da última compra no mesmo CNPJ, senão pelo nome lido */
 /* nomes parecidos (a leitura costuma trocar 1 ou 2 letras) */
-function nomesParecidos(a, b){
+function nomesParecidos(a, b, minimo = 0.5){
   const pares = t => { t = String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,''); const r = []; for(let i=0;i<t.length-1;i++) r.push(t.slice(i,i+2)); return r; };
   const pa = pares(a), pb = pares(b);
   if(!pa.length || !pb.length) return false;
   let comum = 0; const resto = [...pb];
   pa.forEach(x=>{ const k = resto.indexOf(x); if(k >= 0){ comum++; resto.splice(k,1); } });
-  return 2*comum/(pa.length+pb.length) >= 0.5;
+  return 2*comum/(pa.length+pb.length) >= minimo;
 }
 
 function dadosSugeridos(lido){
+  /* CNPJ que não confere, mas só 1 número diferente de um já usado no app: é ele */
+  if(lido.cnpjStatus === 'invalido'){
+    const perto = [...new Set(despesas.map(d=>d.cnpj).filter(c=>c && c.length === 14 && cnpjValido(c)
+      && [...c].filter((x,i)=>x !== lido.cnpj[i]).length === 1))];
+    if(perto.length === 1){ lido.cnpj = perto[0]; lido.cnpjStatus = 'ok'; }
+  }
   const cnpjOk = lido.cnpjStatus !== 'invalido' ? lido.cnpj : '';
   const anterior = cnpjOk ? ultimaCompraPorCnpj(cnpjOk) : null;
   if(anterior){
     return { nome: anterior.estabelecimento, cat: categorias.includes(anterior.categoria) ? anterior.categoria : sugerirCategoria(anterior.estabelecimento),
-      tipo: tipoSeguro(anterior.tipo), porLocal:false };
+      tipo: tipoSeguro(anterior.tipo), porLocal:false, confiavel:true };
   }
   /* sem histórico do CNPJ: se você está numa loja onde já comprou (pelo GPS) e o
      comprovante combina com ela, usa o nome e a categoria que o app aprendeu */
   const lugar = lugarProvavel(gpsAtual);
   if(lugar && (!cnpjOk || !lugar.cnpj || lugar.cnpj === cnpjOk) && (!lido.nome || nomesParecidos(lido.nome, lugar.estab))){
-    return { nome: lugar.estab, cat: lugar.cat || sugerirCategoria(lugar.estab), tipo: lugar.tipo, porLocal:true };
+    return { nome: lugar.estab, cat: lugar.cat || sugerirCategoria(lugar.estab), tipo: lugar.tipo, porLocal:true, confiavel:true };
   }
-  return { nome: lido.nome, cat: sugerirCategoria(lido.nome), tipo: tipoSeguro($('#tipo').value), porLocal:false };
+  /* nome quase igual ao de uma loja já lançada (1 ou 2 letras trocadas): usa o que está salvo */
+  if(lido.nome && !cnpjOk){
+    const igual = despesas.filter(d=>nomesParecidos(lido.nome, d.estabelecimento, 0.8))
+      .sort((a,b)=>(b.criadoEm||'').localeCompare(a.criadoEm||''))[0];
+    if(igual) return { nome: igual.estabelecimento, cat: categorias.includes(igual.categoria) ? igual.categoria : sugerirCategoria(igual.estabelecimento),
+      tipo: tipoSeguro(igual.tipo), porLocal:false, confiavel:!lido.nomeFraco };
+  }
+  return { nome: lido.nome, cat: sugerirCategoria(lido.nome), tipo: tipoSeguro($('#tipo').value), porLocal:false, confiavel:!lido.nomeFraco };
 }
 
 function preencherFormularioComprovante(c){
@@ -1917,8 +2145,11 @@ function abrirConfirmacaoComprovante(lido, previa){
   const nome = sug.nome, sugerida = sug.cat, tipo = sug.tipo;
   const valorTxt = lido.valor ? lido.valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : '';
   const data = lido.data || '', hora = lido.hora || '';
+  /* campo que saiu diferente entre as leituras fica marcado para você conferir */
+  const ok = lido.confirmados || {};
+  const duvidas = [['valor',lido.valor],['data',data],['hora',hora]].filter(([k,v])=>v && !ok[k]).map(([k])=>k === 'hora' ? 'horário' : k);
   /* só abre os detalhes sozinho se faltou data/hora ou o CNPJ lido não confere */
-  const abrirDetalhes = !data || !hora || lido.cnpjStatus === 'invalido';
+  const abrirDetalhes = !data || !hora || !ok.data || !ok.hora || lido.cnpjStatus === 'invalido';
   const rapidas = categoriasRapidas(sugerida);
   const quando = data ? dataBR(data)+(hora ? ' às '+hora : '') : 'Data não lida';
 
@@ -1929,9 +2160,11 @@ function abrirConfirmacaoComprovante(lido, previa){
         <img class="cf-foto" src="${previa}" alt="Foto do comprovante">
         <div class="cf-valor-box">
           <label for="c-valor">Valor</label>
-          <input type="text" id="c-valor" inputmode="numeric" class="cf-valor${lido.valor?'':' campo-alerta'}" value="${esc(valorTxt)}" placeholder="0,00">
+          <input type="text" id="c-valor" inputmode="numeric" class="cf-valor${lido.valor && ok.valor?'':' campo-alerta'}" value="${esc(valorTxt)}" placeholder="0,00">
         </div>
       </div>
+
+      ${duvidas.length ? `<div class="dica-campo" id="c-duvida" style="margin:-4px 0 12px">Confira no papel: ${esc(duvidas.join(', '))}. A leitura ficou em dúvida.</div>` : ''}
 
       <div class="field"><label for="c-estab">Loja</label>
         <input type="text" id="c-estab" class="${nome?'':'campo-alerta'}" value="${esc(nome)}" autocapitalize="characters" placeholder="Nome da loja">
@@ -1953,8 +2186,8 @@ function abrirConfirmacaoComprovante(lido, previa){
       <details class="cf-detalhes" ${abrirDetalhes?'open':''}>
         <summary>Editar detalhes</summary>
         <div class="row row-fixa">
-          <div class="field"><label>Data</label><input type="date" id="c-data" class="${data?'':'campo-alerta'}" value="${esc(data)}"></div>
-          <div class="field"><label>Horário</label><input type="time" id="c-hora" class="${hora?'':'campo-alerta'}" value="${esc(hora)}"></div>
+          <div class="field"><label>Data</label><input type="date" id="c-data" class="${data && ok.data?'':'campo-alerta'}" value="${esc(data)}"></div>
+          <div class="field"><label>Horário</label><input type="time" id="c-hora" class="${hora && ok.hora?'':'campo-alerta'}" value="${esc(hora)}"></div>
         </div>
         <div class="field"><label>CNPJ (opcional)</label>
           <input type="text" id="c-cnpj" inputmode="numeric" maxlength="18" class="${lido.cnpjStatus==='invalido'?'campo-alerta':''}" value="${esc(formatarCnpj(lido.cnpj))}">

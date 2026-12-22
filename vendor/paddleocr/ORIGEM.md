@@ -1,0 +1,3 @@
+- `det.onnx` e `rec.onnx`: PP-OCRv6 small (PaddleOCR, Apache-2.0), do pacote PyPI `rapidocr` 3.10.1. Modificados: pesos em float16 e, no `rec`, a camada final reduzida aos caracteres de `caracteres.txt` (a posição 0 é o "vazio" do CTC).
+- `ort.min.mjs` (`ort.wasm.bundle.min.mjs`) e `ort-wasm-simd-threaded.wasm`: `onnxruntime-web` 1.31.1 (MIT).
+- `leitor.js`: código deste projeto. Ao trocar qualquer arquivo desta pasta, suba o número de `CACHE_LEITOR` em `sw.js`.
