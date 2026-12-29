@@ -274,19 +274,6 @@ details.filtros-box .filtros{margin-bottom:0}
 @media(max-width:560px){.filtros{grid-template-columns:1fr 1fr}}
 @media(max-width:420px){.filtros{grid-template-columns:1fr}}
 
-/* Histórico em cards no celular (sem rolagem lateral) */
-@media(max-width:560px){
-  #view-historico .tabela-wrap{overflow:visible}
-  #view-historico table,#view-historico tbody,#view-historico tr,#view-historico td{display:block;width:100%}
-  #view-historico thead{display:none}
-  #view-historico tr{border:1px solid var(--borda);border-radius:12px;padding:8px 12px;margin-bottom:10px}
-  #view-historico td{border:none!important;padding:4px 0;display:flex;justify-content:space-between;
-    align-items:center;gap:12px;text-align:right}
-  #view-historico td::before{content:attr(data-label);font-size:11px;font-weight:700;
-    text-transform:uppercase;letter-spacing:.4px;color:var(--cinza);flex-shrink:0;text-align:left}
-  #view-historico td[data-label="Ações"]{justify-content:flex-end;border-top:1px solid var(--borda-suave)!important;margin-top:4px;padding-top:6px}
-  #view-historico td[data-label="Ações"]::before{content:none}
-}
 .total-periodo{background:var(--azul-claro);border-radius:10px;padding:13px 15px;display:flex;
   justify-content:space-between;align-items:center;font-size:14px;font-weight:600;color:var(--azul);gap:10px}
 .total-periodo span:last-child{font-size:17px;white-space:nowrap}
@@ -396,7 +383,7 @@ main{padding-top:6px}
 .card h2::before{display:none}
 .card h2,.sec-title{text-transform:none;letter-spacing:-.3px;font-size:18px;font-weight:800;color:var(--texto)}
 .modal-conteudo h3{font-size:19px;font-weight:800;letter-spacing:-.3px}
-label,.cf-valor-box label,.cf-rotulo,.kpi .lbl,th,#view-historico td::before{text-transform:none;letter-spacing:0;font-size:13px;font-weight:700}
+label,.cf-valor-box label,.cf-rotulo,.kpi .lbl,th{text-transform:none;letter-spacing:0;font-size:13px;font-weight:700}
 .kpi .lbl{font-size:12px}
 .kpi .val{font-weight:800}
 .totais span{display:flex;flex-direction:column;line-height:1.15;font-size:13px}
@@ -420,7 +407,6 @@ input,select,textarea,.lancar .lancar-estab,.lancar-tres > *,details.filtros-box
 .btn-sec{background:var(--campo);color:var(--texto);border-color:transparent}
 .btn-sec:hover{background:var(--borda)}
 .total-periodo,.resumo-parcela,.gps-box,.aviso{border-radius:14px}
-#view-historico tr{border-radius:18px}
 .ico-btn{color:var(--cinza)}
 .gps-box .ico .i{width:22px;height:22px}
 .toast{border-radius:18px}
@@ -432,6 +418,58 @@ nav button .ico .i{margin:auto}
 .menu-mais{border-radius:24px;bottom:calc(68px + max(0px,env(safe-area-inset-bottom) - 12px))}
 .menu-mais button{border-radius:16px}
 @media(max-width:360px){header h1{font-size:19px}.totais strong{font-size:20px}}
+/* listas: mesma linha em todas as telas */
+.linha{display:flex;justify-content:space-between;gap:12px;padding:12px 0 6px;border-bottom:1px solid var(--borda-suave)}
+.linha:last-child{border-bottom:0}
+.linha-txt{min-width:0;flex:1;padding-bottom:6px}
+.linha .nome,.estab-item .nome{font-weight:700;font-size:15px;line-height:1.3;margin-bottom:3px;overflow-wrap:anywhere}
+.linha .meta{font-size:12.5px;line-height:1.55;color:var(--cinza);overflow-wrap:anywhere}
+.linha .meta .cor{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.linha .meta .pill{margin-left:6px;padding:1px 8px}
+.linha-lado{flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between}
+.linha .total,.estab-item .total,.parcela-linha .vl{font-weight:800;font-size:16px;letter-spacing:-.3px;color:var(--texto);white-space:nowrap}
+.linha .acoes{gap:0;margin-right:-12px}
+.linha .ico-btn{min-height:40px;min-width:42px;padding:4px}
+.linha .ico-btn .i{width:18px;height:18px}
+.dia{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--campo);border-radius:12px;padding:8px 12px;margin:14px 0 2px;font-size:13px;font-weight:700}
+.dia:first-child{margin-top:0}
+.dia h3{font-size:13px;font-weight:700}
+.dia span{white-space:nowrap}
+.kpi .val,.kpi .val.alerta,.total-periodo,.rank-num{color:var(--texto)}
+.total-periodo span:last-child{font-weight:800;letter-spacing:-.3px}
+.rank-num{background:var(--campo)}
+.rank-num.top{background:var(--prim);color:#fff}
+.vazio .i{width:32px;height:32px;margin:0 auto 10px;opacity:.6}
+.explica{font-size:13px;line-height:1.5;color:var(--cinza);margin-bottom:14px}
+.log-item{padding:12px 0;font-size:14px}
+.log-item .acao{text-transform:none;letter-spacing:0;font-size:12px;padding:3px 10px}
+/* campos */
+:root{--seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808a85' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E")}
+select{appearance:none;-webkit-appearance:none;padding-right:34px;background-image:var(--seta);background-repeat:no-repeat;background-position:right 12px center;background-size:14px}
+.lancar-tres > select{padding-right:20px;background:var(--campo) var(--seta) right 8px center/12px no-repeat}
+details.filtros-box > summary::after{content:"";width:14px;height:14px;background:var(--seta) center/14px no-repeat}
+.parcela-linha .nome{font-weight:700;font-size:15px;color:var(--texto)}
+.parcela-linha .venc{line-height:1.5}
+@media(min-width:340px) and (max-width:560px){.filtros{grid-template-columns:1fr 1fr}.filtros > :last-child:nth-child(odd){grid-column:1/-1}}
+.export-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.export-grid + .sec-title{margin-top:24px}
+@media(max-width:520px){.export-grid .btn-perigo-outline{grid-column:1/-1}.export-backup{grid-template-columns:1fr 1fr}}
+.btn-perigo-outline{border-color:transparent}
+#mapa{border-radius:18px}
+.leaflet-container{font-family:inherit}
+#mapa .leaflet-bar{border:0;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+#mapa .leaflet-bar a{width:40px;height:40px;line-height:40px;background:var(--card);color:var(--texto);border-color:var(--borda)}
+.leaflet-popup-content-wrapper{border-radius:18px;background:var(--card);color:var(--texto)}
+.leaflet-popup-tip{background:var(--card)}
+/* janelas */
+.modal{background:rgba(8,12,10,.55)}
+.modal-conteudo{border-radius:26px 26px 0 0}
+@media(min-width:600px){.modal-conteudo{border-radius:26px}}
+.cf-chip{border-color:transparent;background-color:var(--campo);color:var(--texto);font-weight:700}
+.cf-chip.ativo{background-color:var(--destaque);border-color:transparent;color:#fff}
+select.cf-mais{padding-right:32px}
+.cf-foto,.foto-previa{border-radius:14px}
+.cat-add .btn{flex:none}
 </style>
 <script>
 /* ==================== MOTOR DE TEMAS ==================== */
@@ -538,15 +576,14 @@ function resolverTema(pref){
   return TEMAS.find(t=>t.id === pref) || TEMAS[0];
 }
 
-/* Cor de categoria: círculo cromático a partir do matiz do tema, alternando luminosidade
-   entre vizinhas para que categorias adjacentes continuem distinguíveis. */
+/* Cor de categoria: gira o círculo de cores a partir do matiz do tema e alterna cinco tons. */
 function corCat(i){
   const t = TEMA_ATUAL;
   if(i < 0) return t.cinza;
-  const h = (t.hue + i * (360/11)) % 360;
-  const par = i % 2 === 0;
-  const s = t.escuro ? 78 : 72;
-  const l = t.escuro ? (par ? 62 : 71) : (par ? 45 : 55);
+  /* passo e tons medidos para que nenhuma das 28 categorias fique com a cor de outra */
+  const h = (t.hue + i * (t.escuro ? 156 : 174)) % 360;
+  const [s, l] = (t.escuro ? [[75,52],[80,64],[70,78],[35,62],[95,58]]
+                           : [[75,32],[80,48],[60,60],[35,40],[85,40]])[i % 5];
   return hslHex(h, s, l);
 }
 
@@ -733,15 +770,9 @@ aplicarTema();
   </div>
 
   <div class="card">
-    <div class="tabela-wrap"><table>
-      <thead><tr>
-        <th>Data</th><th>Hora</th><th>Estabelecimento</th><th>Categoria</th>
-        <th>Tipo</th><th>Valor</th><th>GPS</th><th></th>
-      </tr></thead>
-      <tbody id="tbody-historico"></tbody>
-    </table></div>
+    <div id="lista-historico"></div>
     <div id="vazio-historico" class="vazio oculto">
-      <span class="ico">📋</span>Nenhum lançamento encontrado.
+      <svg class="i" aria-hidden="true"><use href="#i-lista"/></svg>Nenhum lançamento encontrado.
     </div>
   </div>
 </section>
@@ -796,8 +827,8 @@ aplicarTema();
     <div class="filtros">
       <div><label>Mês</label><select id="r-mes"></select></div>
       <div><label>Ano</label><select id="r-ano"></select></div>
-      <div><label>Data inicial do período</label><input type="date" id="r-de"></div>
-      <div><label>Data final do período</label><input type="date" id="r-ate"></div>
+      <div><label>Data inicial</label><input type="date" id="r-de"></div>
+      <div><label>Data final</label><input type="date" id="r-ate"></div>
       <div><label>Categoria</label><select id="r-cat"><option value="">Todas</option></select></div>
       <div><label>Tipo</label><select id="r-tipo">
         <option value="">Todos</option><option>Pessoal</option><option>Profissional</option>
@@ -842,7 +873,7 @@ aplicarTema();
     </div>
     <div class="sec-title">Backup completo</div>
     <p id="backup-info" style="font-size:12px;color:var(--cinza);margin-bottom:10px;line-height:1.5"></p>
-    <div class="export-grid">
+    <div class="export-grid export-backup">
       <button class="btn btn-sec" id="exp-backup">Baixar backup</button>
       <button class="btn btn-sec" id="imp-backup">Restaurar</button>
       <button class="btn btn-perigo-outline" id="limpar-tudo">Apagar tudo</button>
@@ -854,9 +885,7 @@ aplicarTema();
 <section id="view-auditoria" class="oculto">
   <div class="card">
     <h2>Histórico de operações</h2>
-    <div class="aviso">
-      Registro administrativo de criação, edição e exclusão de lançamentos. Serve para auditoria e recuperação em caso de erro.
-    </div>
+    <p class="explica">Registro do que foi criado, editado e excluído no app. Ajuda a conferir e a recuperar em caso de erro.</p>
     <div class="filtros">
       <div><label>Ação</label><select id="a-acao">
         <option value="">Todas</option>
@@ -1539,7 +1568,7 @@ function sugerirPeloLocal(pos){
     box.innerHTML = '';
     return;
   }else{
-    box.innerHTML = '📍 Perto de lojas onde você já comprou. Toque na certa:<div class="local-chips">'+
+    box.innerHTML = 'Perto de lojas onde você já comprou. Toque na certa:<div class="local-chips">'+
       lista.slice(0,4).map((l,i)=>'<button type="button" class="cf-chip" data-i="'+i+'">'+esc(l.estab)+'</button>').join('')+'</div>';
     box.querySelectorAll('button[data-i]').forEach(b=>b.addEventListener('click', ()=>{
       const l = lista[Number(b.dataset.i)];
@@ -2679,21 +2708,7 @@ function renderPainel(){
     return;
   }
 
-  el.innerHTML = ultimos.map(d=>`
-    <div class="estab-item" style="cursor:default">
-      <div style="min-width:0">
-        <div class="nome">${esc(d.estabelecimento)}
-          ${d.forma==='prazo' ? `<span class="pill parc" style="margin-left:6px">${d.parcelaNum}/${d.parcelaTotal}</span>` : ''}
-        </div>
-        <div class="meta">${dataBR(d.data)} às ${horaBR(d.timestamp)} · ${esc(d.categoria)}</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:6px">
-        <div class="total">${brl(d.valor)}</div>
-        <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar"><svg class="i" aria-hidden="true"><use href="#i-lapis"/></svg></button>
-        <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir"><svg class="i" aria-hidden="true"><use href="#i-lixeira"/></svg></button>
-      </div>
-    </div>
-  `).join('');
+  el.innerHTML = ultimos.map(d=>linhaDespesa(d, { comData:true, curta:true })).join('');
 }
 
 /* ==================== HISTÓRICO ==================== */
@@ -2718,7 +2733,7 @@ function renderHistorico(){
   const lista = filtrosHistorico();
   $('#total-periodo').textContent = brl(lista.reduce((s,d)=>s+d.valor,0));
 
-  const tb = $('#tbody-historico');
+  const tb = $('#lista-historico');
   const vazio = $('#vazio-historico');
 
   if(!lista.length){
@@ -2728,26 +2743,51 @@ function renderHistorico(){
   }
   vazio.classList.add('oculto');
 
-  tb.innerHTML = lista.map(d=>`
-    <tr>
-      <td data-label="Data" style="white-space:nowrap">${dataBR(d.data)}</td>
-      <td data-label="Hora" style="white-space:nowrap">${horaBR(d.timestamp)}</td>
-      <td data-label="Estabelecimento">
-        ${esc(d.estabelecimento)}
-        ${d.forma==='prazo' ? `<div><span class="pill parc">${d.parcelaNum}/${d.parcelaTotal}</span>
-          <span class="pill ${jaLancada(d)?'paga':''}" style="margin-left:4px">${jaLancada(d)?'Lançada':'Próxima'}</span></div>` : ''}
-        ${d.obs ? '<div style="font-size:11px;color:var(--cinza)">'+esc(d.obs)+'</div>' : ''}
-      </td>
-      <td data-label="Categoria"><span class="pill" style="background:${corCategoria(d.categoria)}18;color:${corCategoria(d.categoria)}">${esc(d.categoria)}</span></td>
-      <td data-label="Tipo"><span class="pill ${d.tipo==='Profissional'?'prof':''}">${esc(d.tipo)}</span></td>
-      <td data-label="Valor" class="valor">${brl(d.valor)}</td>
-      <td data-label="GPS">${d.lat ? `<a href="https://www.google.com/maps?q=${d.lat},${d.lon}" target="_blank" rel="noopener" style="color:var(--azul-medio);text-decoration:none;font-size:16px">📍</a>` : '<span style="color:var(--cinza);opacity:.5">—</span>'}</td>
-      <td data-label="Ações"><div class="acoes">
-        <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar"><svg class="i" aria-hidden="true"><use href="#i-lapis"/></svg></button>
-        <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir"><svg class="i" aria-hidden="true"><use href="#i-lixeira"/></svg></button>
-      </div></td>
-    </tr>
+  /* agrupado por dia, com o total de cada dia */
+  const dias = [];
+  lista.forEach(d=>{
+    if(!dias.length || dias[dias.length-1].data !== d.data) dias.push({ data:d.data, itens:[] });
+    dias[dias.length-1].itens.push(d);
+  });
+  tb.innerHTML = dias.map(g=>`
+    <div class="dia"><h3>${nomeDoDia(g.data)}</h3><span>${brl(g.itens.reduce((s,d)=>s+d.valor,0))}</span></div>
+    ${g.itens.map(d=>linhaDespesa(d)).join('')}
   `).join('');
+}
+
+function nomeDoDia(iso){
+  const ontem = new Date(); ontem.setDate(ontem.getDate()-1);
+  if(iso === hojeISO()) return 'Hoje';
+  if(iso === dataISO(ontem)) return 'Ontem';
+  const dt = new Date(iso+'T12:00:00');
+  if(isNaN(dt)) return dataBR(iso);
+  const semana = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][dt.getDay()];
+  return semana+', '+dataBR(iso);
+}
+
+/* Linha de lançamento usada no Painel, no Histórico e na janela da loja */
+function linhaDespesa(d, op={}){
+  const quando = op.comData ? dataBR(d.data)+' às '+horaBR(d.timestamp) : horaBR(d.timestamp);
+  const parcela = d.forma === 'prazo'
+    ? `<span class="pill parc">${d.parcelaNum}/${d.parcelaTotal}</span>${jaLancada(d) ? '' : '<span class="pill">Próxima</span>'}` : '';
+  return `
+    <div class="linha">
+      <div class="linha-txt">
+        ${op.semNome ? '' : `<div class="nome">${esc(d.estabelecimento)}</div>`}
+        <div class="meta"><i class="cor" style="background:${corCategoria(d.categoria)}"></i>${esc(d.categoria)}</div>
+        <div class="meta">${quando} · ${esc(tipoSeguro(d.tipo))}${parcela}</div>
+        ${d.obs && !op.curta ? `<div class="meta">${esc(d.obs)}</div>` : ''}
+        ${op.semNome && d.endereco ? `<div class="meta">${esc(d.endereco)}</div>` : ''}
+      </div>
+      <div class="linha-lado">
+        <div class="total">${brl(d.valor)}</div>
+        <div class="acoes">
+          ${d.lat && !op.curta ? `<a class="ico-btn" href="https://www.google.com/maps?q=${encodeURIComponent(d.lat+','+d.lon)}" target="_blank" rel="noopener" title="Ver no mapa" aria-label="Ver no mapa"><svg class="i" aria-hidden="true"><use href="#i-local"/></svg></a>` : ''}
+          <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar" aria-label="Editar"><svg class="i" aria-hidden="true"><use href="#i-lapis"/></svg></button>
+          <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir" aria-label="Excluir"><svg class="i" aria-hidden="true"><use href="#i-lixeira"/></svg></button>
+        </div>
+      </div>
+    </div>`;
 }
 
 ['f-de','f-ate','f-cat','f-tipo','f-forma','f-busca'].forEach(id=>{
@@ -2791,7 +2831,7 @@ function renderParceladas(){
         <div style="min-width:0">
           <div class="nome">${esc(g.estabelecimento)}</div>
           <div class="meta">${g.qtd}x · ${esc(g.categoria)} · ${g.lancadas} de ${g.qtd} lançadas</div>
-          ${g.lancadas < g.qtd ? `<div class="meta" style="color:var(--alerta);font-weight:600">Próximas: ${brl(restante)}</div>` : ''}
+          ${g.lancadas < g.qtd ? `<div class="meta">Próximas: ${brl(restante)}</div>` : ''}
         </div>
         <div class="total">${brl(g.total)}</div>
       </div>`;
@@ -2810,7 +2850,7 @@ function renderParceladas(){
     el2.innerHTML = proximas.map(d=>`
       <div class="parcela-linha">
         <span class="num">${d.parcelaNum}/${d.parcelaTotal}</span>
-        <span class="venc">${esc(d.estabelecimento)}<br>${dataBR(d.data)}</span>
+        <span class="venc"><span class="nome">${esc(d.estabelecimento)}</span><br>${dataBR(d.data)}</span>
         <span class="vl">${brl(d.valor)}</span>
       </div>
     `).join('');
@@ -3006,7 +3046,7 @@ function abrirExclusao(id){
     <div class="modal-conteudo">
       <h3 class="perigo">Excluir despesa</h3>
 
-      <div style="background:var(--cinza-claro);border-radius:10px;padding:14px;margin-bottom:16px">
+      <div style="background:var(--campo);border-radius:14px;padding:14px;margin-bottom:16px">
         <div style="font-weight:700;font-size:15px;margin-bottom:4px">${esc(d.estabelecimento)}</div>
         <div style="font-size:13px;color:var(--cinza);margin-bottom:6px">
           ${dataBR(d.data)} às ${horaBR(d.timestamp)} · ${esc(d.categoria)} · ${esc(d.tipo)}
@@ -3187,22 +3227,7 @@ function verEstabelecimento(nome){
         <span>${itens.length} lançamento${itens.length>1?'s':''}</span>
         <span>${brl(total)}</span>
       </div>
-      ${itens.map(d=>`
-        <div class="estab-item" style="cursor:default">
-          <div style="min-width:0">
-            <div class="nome">${brl(d.valor)}
-              ${d.forma==='prazo' ? `<span class="pill parc" style="margin-left:6px">${d.parcelaNum}/${d.parcelaTotal}</span>` : ''}
-            </div>
-            <div class="meta">${dataBR(d.data)} às ${horaBR(d.timestamp)} · ${esc(d.categoria)} · ${esc(d.tipo)}</div>
-            ${d.obs?`<div class="meta" style="font-size:11px">${esc(d.obs)}</div>`:''}
-            ${d.endereco?`<div class="meta" style="font-size:11px">📍 ${esc(d.endereco)}</div>`:''}
-          </div>
-          <div class="acoes">
-            <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar"><svg class="i" aria-hidden="true"><use href="#i-lapis"/></svg></button>
-            <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir"><svg class="i" aria-hidden="true"><use href="#i-lixeira"/></svg></button>
-          </div>
-        </div>
-      `).join('')}
+      ${itens.map(d=>linhaDespesa(d, { comData:true, semNome:true })).join('')}
       <button class="btn btn-sec" style="margin-top:14px" data-acao="fechar">Fechar</button>
     </div>
   </div>`;
@@ -3361,7 +3386,7 @@ function renderRelatorios(avisar=false){
     const cor = pct > 0 ? 'var(--erro)' : 'var(--ok)';
     variacao = `<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--borda-suave);gap:10px">
       <span>Período anterior</span>
-      <span style="font-weight:600;text-align:right">${brl(totalAnt)} <span style="color:${cor};font-size:12px">${pct>0?'▲':'▼'} ${Math.abs(pct).toFixed(1)}%</span></span>
+      <span style="font-weight:600;text-align:right">${brl(totalAnt)} <span style="color:${cor};font-size:12px">${pct>0?'▲':'▼'} ${Math.abs(pct).toFixed(1).replace('.',',')}%</span></span>
     </div>`;
   }else{
     variacao = `<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--borda-suave);gap:10px">
@@ -3395,7 +3420,7 @@ function renderRelatorios(avisar=false){
     datasets:[{ data:cats.map(c=>c[1]), backgroundColor:cats.map(c=>corCategoria(c[0])), borderWidth:2, borderColor:TEMA_ATUAL.card }]
   },{
     plugins:{
-      legend:{position:'bottom',labels:{boxWidth:11,font:{size:10},padding:8}},
+      legend:{position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:8,boxHeight:8,font:{size:12},padding:12}},
       tooltip:{callbacks:{label:c=>c.label+': '+brl(c.raw)}}
     }
   });
@@ -3408,7 +3433,7 @@ function renderRelatorios(avisar=false){
     datasets:[{ data:[pessoal,prof], backgroundColor:[TEMA_ATUAL.pessoal,TEMA_ATUAL.prof], borderWidth:2, borderColor:TEMA_ATUAL.card }]
   },{
     plugins:{
-      legend:{position:'bottom',labels:{boxWidth:11,font:{size:10},padding:8}},
+      legend:{position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:8,boxHeight:8,font:{size:12},padding:12}},
       tooltip:{callbacks:{label:c=>c.label+': '+brl(c.raw)}}
     }
   });
@@ -3418,11 +3443,11 @@ function renderRelatorios(avisar=false){
 
   $('#r-tipo-resumo').innerHTML = `
     <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--borda-suave)">
-      <span>Pessoal <span style="color:var(--cinza);font-size:12px">(${pctP}%)</span></span>
+      <span>Pessoal <span style="color:var(--cinza);font-size:12px">(${pctP.replace('.',',')}%)</span></span>
       <span style="font-weight:700;color:var(--c-pessoal)">${brl(pessoal)}</span>
     </div>
     <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--borda-suave)">
-      <span>Profissional <span style="color:var(--cinza);font-size:12px">(${pctR}%)</span></span>
+      <span>Profissional <span style="color:var(--cinza);font-size:12px">(${pctR.replace('.',',')}%)</span></span>
       <span style="font-weight:700;color:var(--c-prof)">${brl(prof)}</span>
     </div>
     <div style="display:flex;justify-content:space-between;padding:9px 0">
@@ -3451,12 +3476,12 @@ function renderRelatorios(avisar=false){
     ]
   },{
     plugins:{
-      legend:{position:'bottom',labels:{boxWidth:11,font:{size:10},padding:8}},
+      legend:{position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:8,boxHeight:8,font:{size:12},padding:12}},
       tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.raw)}}
     },
     scales:{
-      x:{stacked:true,grid:{display:false},ticks:{font:{size:9}}},
-      y:{stacked:true,beginAtZero:true,ticks:{font:{size:9},callback:v=>'R$ '+v}}
+      x:{stacked:true,grid:{display:false},ticks:{font:{size:10}}},
+      y:{stacked:true,beginAtZero:true,border:{display:false},ticks:{font:{size:10},maxTicksLimit:5,callback:v=>'R$ '+v.toLocaleString('pt-BR')}}
     }
   });
 }
@@ -3828,7 +3853,7 @@ function abrirCategorias(){
   $('#modal-root').innerHTML = `
   <div class="modal" id="modal-cat">
     <div class="modal-conteudo">
-      <h3>🏷️ Categorias</h3>
+      <h3>Categorias</h3>
       <div class="cat-add">
         <input type="text" id="cat-nova" placeholder="Nova categoria" maxlength="40" autocomplete="off">
         <button class="btn btn-primario" id="cat-add-btn" type="button">Adicionar</button>
@@ -3997,21 +4022,21 @@ function previaAuto(){
 }
 
 function abrirTemas(){
-  const opcao = (id, nome, emoji, previa)=>`
+  const opcao = (id, nome, previa)=>`
     <button type="button" class="tema-opcao ${TEMA_PREF===id?'ativo':''}" data-tema="${id}" aria-pressed="${TEMA_PREF===id}">
       ${previa}
-      <div class="tema-nome"><span>${emoji} ${nome}</span><span class="tema-check">✓</span></div>
+      <div class="tema-nome"><span>${nome}</span><span class="tema-check">✓</span></div>
     </button>`;
-  const grupo = escuro => TEMAS.filter(t=>t.escuro===escuro).map(t=>opcao(t.id,t.nome,t.emoji,previaTema(t))).join('');
+  const grupo = escuro => TEMAS.filter(t=>t.escuro===escuro).map(t=>opcao(t.id,t.nome,previaTema(t))).join('');
 
   $('#modal-root').innerHTML = `
   <div class="modal" id="modal-temas">
     <div class="modal-conteudo">
-      <h3>🎨 Aparência</h3>
+      <h3>Aparência</h3>
       <p class="tema-dica">Escolha as cores do aplicativo. A mudança é aplicada na hora e fica salva neste aparelho.</p>
 
       <div class="sec-title">Automático</div>
-      <div class="temas-grid">${opcao('auto','Sistema','🖥️',previaAuto())}</div>
+      <div class="temas-grid">${opcao('auto','Sistema',previaAuto())}</div>
 
       <div class="sec-title">Temas claros</div>
       <div class="temas-grid">${grupo(false)}</div>
