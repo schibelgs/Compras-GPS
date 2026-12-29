@@ -30,7 +30,9 @@
   --c-pessoal:#2563eb; --c-prof:#f59e0b; --foco:rgba(37,99,235,.1);
   --toast-bg:#0f172a; --toast-fg:#fff;
   --sombra:0 1px 3px rgba(15,23,42,.08),0 1px 2px rgba(15,23,42,.04);
-  --nav-h:64px;
+  --nav-h:50px;
+  /* no iPhone a faixa do rodapé já é alta: aproveita parte dela */
+  --nav-base:max(3px,calc(env(safe-area-inset-bottom) - 14px));
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -133,17 +135,17 @@ tr:last-child td{border-bottom:none}
 .vazio{text-align:center;padding:36px 16px;color:var(--cinza);font-size:14px}
 .vazio .ico{font-size:34px;display:block;margin-bottom:10px;opacity:.5}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--borda);
-  display:flex;z-index:950;padding:4px 4px calc(4px + env(safe-area-inset-bottom));
-  min-height:calc(62px + env(safe-area-inset-bottom));transition:transform .2s ease}
+  display:flex;z-index:950;padding:3px 4px var(--nav-base);gap:3px;
+  transition:transform .2s ease}
 nav.escondida{transform:translateY(110%)}
-nav button{flex:1;background:none;border:none;padding:7px 2px 6px;font-size:10px;font-weight:600;
+nav button{flex:1;background:none;border:none;padding:3px 2px;font-size:10px;font-weight:600;line-height:1.2;border-radius:10px;
   color:var(--cinza);cursor:pointer;font-family:inherit;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:3px;transition:color .15s;min-width:0;min-height:48px;
+  align-items:center;justify-content:center;gap:2px;transition:color .15s,background .15s;min-width:0;min-height:44px;
   white-space:nowrap;overflow:hidden}
-nav button .ico{font-size:19px;line-height:1}
-nav button.ativo{color:var(--azul)}
+nav button .ico{font-size:17px;line-height:1}
+nav button.ativo{background:var(--prim);color:#fff;font-weight:700}
 nav button:focus-visible,.menu-mais button:focus-visible{outline:2px solid var(--azul-medio);outline-offset:-2px;border-radius:9px}
-.menu-mais{position:fixed;z-index:960;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));
+.menu-mais{position:fixed;z-index:960;left:12px;right:12px;bottom:calc(var(--nav-h) + 8px + var(--nav-base));
   max-width:420px;margin:0 auto;background:var(--card);border:1px solid var(--borda);border-radius:16px;
   box-shadow:0 12px 36px rgba(15,23,42,.22);padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .menu-mais[hidden]{display:none!important}
@@ -323,7 +325,7 @@ details.filtros-box .filtros{margin-bottom:0}
 @media(max-width:360px){
   nav{padding-left:2px;padding-right:2px}
   nav button{font-size:9px;padding-left:0;padding-right:0;gap:2px}
-  nav button .ico{font-size:18px}
+  nav button .ico{font-size:16px}
   .menu-mais{left:8px;right:8px}
 }
 @media(hover:none){
@@ -802,7 +804,7 @@ aplicarTema();
   <button type="button" data-view="historico"><span class="ico">📋</span><span>Histórico</span></button>
   <button type="button" data-view="parceladas"><span class="ico">💳</span><span>Parcelas</span></button>
   <button type="button" data-view="estab"><span class="ico">🏪</span><span>Estab.</span></button>
-  <button type="button" id="btn-menu-mais" aria-expanded="false" aria-controls="menu-mais"><span class="ico">☰</span><span>Mais</span></button>
+  <button type="button" id="btn-menu-mais" aria-expanded="false" aria-controls="menu-mais"><span class="ico">☰</span><span class="rotulo">Mais</span></button>
 </nav>
 <div class="menu-mais" id="menu-mais" role="menu" aria-label="Mais opções" hidden>
   <button type="button" data-view="mapa" role="menuitem"><span class="ico">🗺️</span>Mapa</button>
@@ -2422,6 +2424,14 @@ function navegarPara(view, semAnimar){
   const viewsMais = ['mapa','relatorios','auditoria'];
   const btnMais = $('#btn-menu-mais');
   btnMais.classList.toggle('ativo',viewsMais.includes(view));
+  /* Mapa, Relatórios e Auditoria ficam dentro do Mais: o botão mostra qual delas está aberta */
+  const itemMais = $('#menu-mais').querySelector('button[data-view="'+view+'"]');
+  btnMais.querySelector('.ico').textContent = itemMais ? itemMais.querySelector('.ico').textContent : '☰';
+  btnMais.querySelector('.rotulo').textContent = itemMais ? itemMais.lastChild.textContent.trim() : 'Mais';
+  btnMais.setAttribute('aria-label', itemMais ? 'Mais opções. Tela atual: '+itemMais.lastChild.textContent.trim() : 'Mais opções');
+  principal.querySelectorAll('button').forEach(b=>{
+    if(b.classList.contains('ativo')) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+  });
   $('#menu-mais').querySelectorAll('button[data-view]').forEach(b=>b.classList.toggle('ativo',b.dataset.view===view));
   fecharMenuMais();
 
