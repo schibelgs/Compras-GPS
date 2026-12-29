@@ -730,6 +730,7 @@ aplicarTema();
         <option value="">Todos</option><option>Pessoal</option><option>Profissional</option>
       </select></div>
     </div>
+    <p id="r-periodo-info" class="oculto" role="status" style="font-size:13px;color:var(--cinza);margin-top:10px"></p>
   </div>
 
   <div class="kpis">
@@ -3224,18 +3225,28 @@ function initSelectoresRelatorio(){
   selAno.innerHTML = [...anos].sort().reverse().map(a=>`<option value="${a}" ${a===anoAtual?'selected':''}>${a}</option>`).join('');
 }
 
+/* Período personalizado. Com uma data só, completa a outra: sem a final, vai até hoje;
+   sem a inicial, começa no primeiro lançamento. Sem nenhuma, vale o mês escolhido. */
+function periodoRelatorio(){
+  const de = $('#r-de').value, ate = $('#r-ate').value;
+  if(!de && !ate) return { de:'', ate:'', info:'' };
+  if(de && ate) return { de, ate, info:'' };
+  if(de){
+    const fim = de > hojeISO() ? de : hojeISO();
+    return { de, ate:fim, info:'Sem data final: mostrando de '+dataBR(de)+' a '+dataBR(fim)+(fim === hojeISO() ? ' (hoje)' : '')+'.' };
+  }
+  const inicio = despesas.reduce((m,d)=>d.data < m ? d.data : m, ate);
+  return { de:inicio, ate, info:'Sem data inicial: mostrando de '+dataBR(inicio)+' (primeiro lançamento) a '+dataBR(ate)+'.' };
+}
+
 /* avisar=true só quando o próprio usuário mexe no relatório ou exporta; assim um
    filtro incompleto não substitui mensagens de outras telas. */
 function dadosRelatorio(avisar=false){
   const mes = parseInt($('#r-mes').value,10);
   const ano = $('#r-ano').value;
   const cat = $('#r-cat').value, tipo = $('#r-tipo').value;
-  const de = $('#r-de').value, ate = $('#r-ate').value;
-  const personalizado = !!(de && ate);
-  if((de && !ate) || (!de && ate)){
-    if(avisar) toast('Preencha as duas datas para usar o período personalizado','erro');
-    return {doMes:[],doAnterior:[],mes,ano,periodoLabel:'Informe as duas datas',personalizado:true,dataBase:ate||de};
-  }
+  const { de, ate } = periodoRelatorio();
+  const personalizado = !!de;
   if(personalizado && de > ate){
     if(avisar) toast('A data inicial não pode ser posterior à data final','erro');
     return {doMes:[],doAnterior:[],mes,ano,periodoLabel:'Período inválido',personalizado:true,dataBase:ate};
@@ -3264,8 +3275,11 @@ function dadosRelatorio(avisar=false){
 }
 
 function renderRelatorios(avisar=false){
-  /* com período personalizado completo, mês/ano não se aplicam: ficam desabilitados */
-  const custom = !!($('#r-de').value && $('#r-ate').value);
+  /* com período personalizado, mês/ano não se aplicam: ficam desabilitados */
+  const periodo = periodoRelatorio();
+  const custom = !!periodo.de;
+  $('#r-periodo-info').textContent = periodo.info;
+  $('#r-periodo-info').classList.toggle('oculto', !periodo.info);
   $('#r-mes').disabled = custom; $('#r-ano').disabled = custom;
   const { doMes, doAnterior, mes, ano, periodoLabel, dataBase } = dadosRelatorio(avisar === true);
   const catF = $('#r-cat').value, tipoF = $('#r-tipo').value;
@@ -3397,6 +3411,10 @@ function desenharChart(id, tipo, data, options){
   charts[id] = new Chart(ctx,{type:tipo,data,options:{responsive:true,maintainAspectRatio:false,...options}});
 }
 
+/* começou um período novo depois do final antigo: a data final antiga não vale mais */
+$('#r-de').addEventListener('change', ()=>{
+  if($('#r-ate').value && $('#r-de').value > $('#r-ate').value) $('#r-ate').value = '';
+});
 ['r-mes','r-ano','r-de','r-ate','r-cat','r-tipo'].forEach(id=>{
   document.getElementById(id).addEventListener('change', ()=>renderRelatorios(true));
 });
@@ -3431,8 +3449,8 @@ function dadosExport(){
 }
 
 function nomeArquivoRelatorio(ext){
-  const personalizado = !!($('#r-de').value && $('#r-ate').value);
-  const base = personalizado ? 'despesas-'+$('#r-de').value+'-a-'+$('#r-ate').value
+  const { de, ate } = periodoRelatorio();
+  const base = de ? 'despesas-'+de+'-a-'+ate
     : 'despesas-'+$('#r-ano').value+'-'+String(parseInt($('#r-mes').value,10)+1).padStart(2,'0');
   return base+'.'+ext;
 }
