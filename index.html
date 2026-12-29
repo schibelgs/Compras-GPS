@@ -470,6 +470,19 @@ details.filtros-box > summary::after{content:"";width:14px;height:14px;backgroun
 select.cf-mais{padding-right:32px}
 .cf-foto,.foto-previa{border-radius:14px}
 .cat-add .btn{flex:none}
+.toast{width:max-content}
+/* conferir lançamentos */
+.conferir{width:100%;display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:14px 18px;border:0;border-radius:24px;background:var(--card);color:var(--texto);font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.conferir .i{flex:none;color:var(--destaque-texto)}
+.conferir span{flex:1}
+.conferir b{color:var(--destaque-texto)}
+.conf-item{padding:14px 0;border-bottom:1px solid var(--borda-suave)}
+.conf-item .nome{font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.conf-item .meta{font-size:12.5px;line-height:1.5;color:var(--cinza);margin-bottom:8px}
+.conf-item select,.conf-item input{margin-bottom:8px}
+.conf-bts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.conf-bts .btn{padding:11px 8px;font-size:13px;overflow-wrap:anywhere}
+.conf-bts > :last-child:nth-child(odd){grid-column:1/-1}
 </style>
 <script>
 /* ==================== MOTOR DE TEMAS ==================== */
@@ -580,7 +593,7 @@ function resolverTema(pref){
 function corCat(i){
   const t = TEMA_ATUAL;
   if(i < 0) return t.cinza;
-  /* passo e tons medidos para que nenhuma das 28 categorias fique com a cor de outra */
+  /* passo e tons medidos para que nenhuma das 29 categorias fique com a cor de outra */
   const h = (t.hue + i * (t.escuro ? 156 : 174)) % 360;
   const [s, l] = (t.escuro ? [[75,52],[80,64],[70,78],[35,62],[95,58]]
                            : [[75,32],[80,48],[60,60],[35,40],[85,40]])[i % 5];
@@ -769,6 +782,10 @@ aplicarTema();
     <div class="total-periodo"><span>Total no período</span><span id="total-periodo">R$ 0,00</span></div>
   </div>
 
+  <button type="button" class="conferir oculto" id="btn-conferir">
+    <svg class="i" aria-hidden="true"><use href="#i-lupa"/></svg><span id="conferir-txt"></span><b>Ver</b>
+  </button>
+
   <div class="card">
     <div id="lista-historico"></div>
     <div id="vazio-historico" class="vazio oculto">
@@ -929,7 +946,7 @@ const CATEGORIAS_PADRAO = [
   'VIAGENS','IMPOSTOS E TAXAS','SERVIÇOS PROFISSIONAIS','OUTRAS DESPESAS','MAÇONARIA',
   'ESPORTES','BARBEIRO','ESTACIONAMENTO','FARMÁCIA','ALIMENTAÇÃO (RESTAURANTE)',
   'FLORES E PRESENTES','TRANSPORTE (UBER, TÁXI, ÔNIBUS)','CASA E UTILIDADES','CONTAS FIXAS','VESTUÁRIO',
-  'LAZER','EDUCAÇÃO','MATERIAL DE TRABALHO'
+  'LAZER','EDUCAÇÃO','MATERIAL DE TRABALHO','SEGUROS'
 ];
 const CATEGORIA_OUTRAS = 'OUTRAS DESPESAS';
 /* nomes antigos do app que mudaram para o nome do Financeiro */
@@ -2299,13 +2316,14 @@ function ultimaCompraPorCnpj(cnpj){
 
 /* sugestão de categoria pelo nome da loja (só usa categorias que existem no app) */
 const PALAVRAS_CATEGORIA = [
+  [/SEGURADORA|\bSEGUROS\b|\bALL?IANZ\b/, 'SEGUROS'],
   [/FLOR|FLORICULT|PRESENTE|BIJU/, 'FLORES E PRESENTES'],
   [/POSTO|COMBUST|AUTO ?POSTO|PETRO|SHELL|IPIRANGA|\bBR\b/, 'COMBUSTÍVEL'],
   [/FARMA|DROGA|DROGARIA|PAGUE ?MENOS/, 'FARMÁCIA'],
-  [/SUPERMERC|MERCADO|ATACAD|ASSAI|HORTIFRUTI|SACOL|MERCEARIA/, 'SUPERMERCADO'],
+  [/SUPERMERC|MERCADO(?! ?(LIVRE|PAGO))|ATACAD|ASSAI|HORTIFRUTI|SACOL|MERCEARIA/, 'SUPERMERCADO'],
   [/RESTAUR|LANCH|PIZZ|CHURRASC|BAR\b|CAFE|PADARIA|PANIFIC|SORVET|BURGER|GRILL|COZINHA/, 'ALIMENTAÇÃO (RESTAURANTE)'],
   [/HOTEL|POUSADA|HOSTEL|FLAT|MOTEL/, 'HOSPEDAGEM'],
-  [/ESTACION|PARKING|ESTAPAR/, 'ESTACIONAMENTO'],
+  [/ESTACI|PARKING|ESTAPAR/, 'ESTACIONAMENTO'],
   [/PEDAGIO|PEDÁGIO|CONCESSION|VIA ?BAHIA|ECOVIA/, 'PEDÁGIOS'],
   [/OFICINA|MECANIC|PNEU|AUTO ?PECA|AUTOPECA|LAVA ?JATO|BORRACH/, 'MANUTENÇÃO DE VEÍCULOS'],
   [/UBER|99 ?TAXI|TAXI|TÁXI|VIACAO|VIAÇÃO|RODOVIARIA|PASSAGE/, 'TRANSPORTE (UBER, TÁXI, ÔNIBUS)'],
@@ -3023,8 +3041,12 @@ async function salvarEdicao(){
     if(gpsEdicao && gpsEdicao.registros && !d.endereco) gpsEdicao.registros.push(d.id);
     await registrarAuditoria('editar', d.id, brl(valor)+' em '+estab, antes, JSON.parse(JSON.stringify(d)));
     fecharModal();
-    toast('Lançamento atualizado','ok');
     renderTudo();
+    const outras = antes.categoria !== d.categoria
+      ? despesas.filter(x=>x.id !== d.id && x.estabelecimento === d.estabelecimento && x.categoria === antes.categoria) : [];
+    if(outras.length) toast('Lançamento atualizado','ok',{ rotulo:'Mudar também as outras '+outras.length, fn:()=>
+      corrigirVarios(outras, x=>{ x.categoria = d.categoria; }, d.estabelecimento+': categoria '+d.categoria) });
+    else toast('Lançamento atualizado','ok');
   }catch(e){
     Object.assign(d, antes);
     toast('Erro ao atualizar','erro');
@@ -3232,6 +3254,170 @@ function verEstabelecimento(nome){
     </div>
   </div>`;
   $('#modal-estab').addEventListener('click', e=>{ if(e.target.id==='modal-estab') fecharModal(); });
+}
+
+/* ==================== CONFERIR LANÇAMENTOS ==================== */
+/* Procura prováveis erros e sugere a correção. Nada muda sem o seu toque.
+   "Está certo" guarda a resposta para a mesma sugestão não voltar. */
+let conferidos = new Set();
+let sugestoesConf = [];
+
+function acharSugestoes(){
+  const lojas = new Map();
+  despesas.forEach(d=>{
+    const g = lojas.get(d.estabelecimento) || { nome:d.estabelecimento, itens:[], cnpjs:new Set(), pontos:[], porCat:new Map() };
+    g.itens.push(d);
+    if(d.cnpj) g.cnpjs.add(d.cnpj);
+    if(d.lat != null) g.pontos.push(d);
+    if(!g.porCat.has(d.categoria)) g.porCat.set(d.categoria, []);
+    g.porCat.get(d.categoria).push(d);
+    lojas.set(d.estabelecimento, g);
+  });
+  const lista = [...lojas.values()], out = [];
+  const junta = s => { if(!conferidos.has(s.chave)) out.push(s); };
+
+  /* 1. a mesma loja com dois nomes: mesmo CNPJ, ou nome parecido no mesmo lugar */
+  for(let i=0;i<lista.length;i++) for(let j=0;j<i;j++){
+    const a = lista[j], b = lista[i];
+    const mesmoCnpj = [...a.cnpjs].some(c=>b.cnpjs.has(c));
+    if(!mesmoCnpj){
+      if(a.cnpjs.size && b.cnpjs.size) continue;
+      const contem = (a.nome.startsWith(b.nome+' ') || b.nome.startsWith(a.nome+' ')) && [...a.porCat.keys()].some(c=>b.porCat.has(c));
+      if(!contem && !nomesParecidos(a.nome, b.nome, 0.65)) continue;
+      const perto = !a.pontos.length || !b.pontos.length
+        || a.pontos.some(x=>b.pontos.some(y=>distanciaM(x.lat, x.lon, y.lat, y.lon) <= 150));
+      if(!perto) continue;
+    }
+    junta({ tipo:'nome', chave:'nome|'+[a.nome,b.nome].sort().join('|'), nomes:[a.nome,b.nome], motivo: mesmoCnpj ? 'Têm o mesmo CNPJ' : a.pontos.length && b.pontos.length ? 'Nomes parecidos no mesmo lugar' : 'Nomes parecidos',
+      itens:[...a.itens, ...b.itens] });
+  }
+
+  lista.forEach(g=>g.porCat.forEach((itens, cat)=>{
+    /* 2. nome que é cidade ou bairro */
+    const noEndereco = g.nome.includes(' ') && itens.some(d=>(' '+(d.endereco||'').toLocaleUpperCase('pt-BR').replace(/[^A-ZÀ-Ü0-9]+/g,' ')+' ').includes(' '+g.nome+' '));
+    if(noEndereco || /\s?[-\/]\s?(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/.test(g.nome))
+      junta({ tipo:'lugar', chave:'lugar|'+g.nome+'|'+cat, nome:g.nome, cat, itens });
+    /* 3. categoria que não combina com o nome da loja */
+    const sug = sugerirCategoria(g.nome);
+    if(sug && sug !== cat) junta({ tipo:'cat', chave:'cat|'+g.nome+'|'+cat, nome:g.nome, cat, sug, itens });
+    /* 4. serviço profissional marcado como gasto pessoal */
+    const pessoais = itens.filter(d=>d.tipo === 'Pessoal');
+    if(['SERVIÇOS PROFISSIONAIS','MATERIAL DE TRABALHO'].includes(cat) && pessoais.length)
+      junta({ tipo:'prof', chave:'prof|'+g.nome+'|'+cat, nome:g.nome, cat, itens:pessoais });
+  }));
+  const ordem = { cat:0, nome:1, lugar:2, prof:3 };
+  return out.sort((a,b)=>ordem[a.tipo]-ordem[b.tipo]);
+}
+
+function renderConferir(){
+  sugestoesConf = acharSugestoes();
+  const n = sugestoesConf.length;
+  $('#btn-conferir').classList.toggle('oculto', !n);
+  $('#conferir-txt').textContent = n+(n === 1 ? ' item para conferir' : ' itens para conferir');
+}
+
+const quantas = l => l.length+(l.length === 1 ? ' lançamento' : ' lançamentos')+' · '+brl(l.reduce((s,d)=>s+d.valor,0));
+
+function abrirConferir(){
+  const rolagem = $('#modal-conferir') ? $('#modal-conferir .modal-conteudo').scrollTop : 0;
+  const cats = sugestoesConf.filter(s=>s.tipo === 'cat');
+  const bt = (i, faz, texto, classe='btn-sec', extra='') => `<button type="button" class="btn ${classe}" data-conf="${faz}" data-i="${i}" ${extra}>${texto}</button>`;
+  const cartao = (s, i)=>{
+    if(s.tipo === 'cat') return `<div class="conf-item"><div class="nome">${esc(s.nome)}</div>
+      <div class="meta">${quantas(s.itens)}<br>Está em ${esc(s.cat)}. Mudar para:</div>
+      <select aria-label="Nova categoria de ${esc(s.nome)}">${categoriasOrdenadas().map(c=>`<option ${c===s.sug?'selected':''}>${esc(c)}</option>`).join('')}</select>
+      <div class="conf-bts">${bt(i,'ok','Está certo')}${bt(i,'cat','Corrigir','btn-primario')}</div></div>`;
+    if(s.tipo === 'nome') return `<div class="conf-item"><div class="nome">${esc(s.nomes[0])} e ${esc(s.nomes[1])}</div>
+      <div class="meta">${s.motivo}. Se for a mesma loja, toque no nome certo:</div>
+      <div class="conf-bts">${s.nomes.map((n,k)=>bt(i,'nome',esc(n),'btn-sec',`data-k="${k}"`)).join('')}${bt(i,'ok','São lojas diferentes')}</div></div>`;
+    if(s.tipo === 'lugar') return `<div class="conf-item"><div class="nome">${esc(s.nome)}</div>
+      <div class="meta">${quantas(s.itens)} · ${esc(s.cat)}<br>${dataBR(s.itens[0].data)}. Parece nome de lugar. Qual é a loja?</div>
+      <input type="text" placeholder="Nome da loja" aria-label="Nome certo da loja" autocapitalize="characters">
+      <div class="conf-bts">${bt(i,'ok','Está certo')}${bt(i,'lugar','Salvar nome','btn-primario')}</div></div>`;
+    return `<div class="conf-item"><div class="nome">${esc(s.nome)}</div>
+      <div class="meta">${quantas(s.itens)} · ${esc(s.cat)}<br>Está como gasto pessoal. É profissional?</div>
+      <div class="conf-bts">${bt(i,'ok','É pessoal')}${bt(i,'prof','É profissional','btn-primario')}</div></div>`;
+  };
+  $('#modal-root').innerHTML = `
+  <div class="modal" id="modal-conferir"><div class="modal-conteudo">
+    <h3>Conferir lançamentos</h3>
+    ${sugestoesConf.length ? '<p class="explica">A correção vale para todas as compras da loja, e o app usa a resposta nas próximas.</p>' : '<div class="vazio">Tudo conferido.</div>'}
+    ${cats.length > 1 ? bt(-1,'todas','Corrigir as '+cats.length+' categorias de uma vez','btn-primario') : ''}
+    ${sugestoesConf.map(cartao).join('')}
+    <button class="btn btn-sec" style="margin-top:14px" data-acao="fechar">Fechar</button>
+  </div></div>`;
+  $('#modal-conferir .modal-conteudo').scrollTop = rolagem;
+  $('#modal-conferir').addEventListener('click', e=>{
+    if(e.target.id === 'modal-conferir'){ fecharModal(); return; }
+    const b = e.target.closest('[data-conf]');
+    if(b) responderConferir(b);
+  });
+}
+$('#btn-conferir').addEventListener('click', abrirConferir);
+
+let corrigindo = false;
+async function responderConferir(b){
+  if(corrigindo) return;
+  const s = sugestoesConf[Number(b.dataset.i)], cartao = b.closest('.conf-item');
+  corrigindo = true;
+  try{
+    if(b.dataset.conf === 'todas'){
+      /* usa a categoria que está escolhida em cada cartão */
+      const nova = new Map();
+      $$('#modal-conferir [data-conf="cat"]').forEach(x=>{
+        const c = x.closest('.conf-item').querySelector('select').value;
+        sugestoesConf[Number(x.dataset.i)].itens.forEach(d=>nova.set(d.id, c));
+      });
+      await corrigirVarios(despesas.filter(d=>nova.has(d.id)), d=>{ d.categoria = nova.get(d.id); }, 'Categorias conferidas');
+    }else if(!s) return;
+    else if(b.dataset.conf === 'ok'){
+      conferidos.add(s.chave);
+      try{ await dbPut('config',{chave:'conferidos', valor:[...conferidos]}); }catch(e){ console.error(e); }
+      renderConferir();
+    }else if(b.dataset.conf === 'cat'){
+      const c = cartao.querySelector('select').value;
+      if(c === s.cat){ toast('Já está nessa categoria. Toque em "Está certo".'); return; }
+      await corrigirVarios(s.itens, d=>{ d.categoria = c; }, s.nome+': categoria '+c);
+    }else if(b.dataset.conf === 'nome'){
+      const n = s.nomes[Number(b.dataset.k)];
+      await corrigirVarios(s.itens.filter(d=>d.estabelecimento !== n), d=>{ d.estabelecimento = n; }, s.nomes.join(' e ')+' viraram '+n);
+    }else if(b.dataset.conf === 'lugar'){
+      const n = cartao.querySelector('input').value.trim().toLocaleUpperCase('pt-BR');
+      if(!n || n === s.nome){ toast('Digite o nome da loja','erro'); return; }
+      await corrigirVarios(s.itens, d=>{ d.estabelecimento = n; }, s.nome+' virou '+n);
+    }else if(b.dataset.conf === 'prof'){
+      await corrigirVarios(s.itens, d=>{ d.tipo = 'Profissional'; }, s.nome+': gasto profissional');
+    }
+    if($('#modal-conferir')) abrirConferir();
+  }finally{ corrigindo = false; }
+}
+
+/* muda vários lançamentos numa gravação só (tudo ou nada), com opção de desfazer */
+async function corrigirVarios(itens, mudar, detalhe){
+  if(!itens.length) return;
+  const antes = itens.map(d=>({ ...d })), agora = new Date().toISOString();
+  const novos = itens.map(d=>{ const n = { ...d }; mudar(n); n.alteradoEm = agora; return n; });
+  const aplicar = l => { const m = new Map(l.map(x=>[x.id, x])); despesas = despesas.map(d=>m.get(d.id) || d); };
+  try{
+    await dbPutMuitos('despesas', novos);
+    aplicar(novos);
+    await registrarAuditoria('editar', null, detalhe+' ('+itens.length+(itens.length === 1 ? ' lançamento)' : ' lançamentos)'), null, null);
+    renderTudo();
+    toast(itens.length === 1 ? '1 lançamento corrigido' : itens.length+' lançamentos corrigidos','ok',{ rotulo:'Desfazer', fn:async ()=>{
+      try{
+        /* só volta o que ainda existe e não foi mexido depois */
+        const volta = antes.filter(a=>despesas.some(d=>d.id === a.id && d.alteradoEm === agora));
+        await dbPutMuitos('despesas', volta);
+        aplicar(volta);
+        await registrarAuditoria('editar', null, 'Desfeito: '+detalhe, null, null);
+        renderTudo();
+        if($('#modal-conferir')) abrirConferir();
+      }catch(e){ toast('Erro ao desfazer','erro'); console.error(e); }
+    } });
+  }catch(e){
+    toast('Erro ao corrigir. Nada foi alterado.','erro');
+    console.error(e);
+  }
 }
 
 /* ==================== MAPA ==================== */
@@ -3730,7 +3916,7 @@ function sanearDespesa(o){
   if(typeof o.estabelecimento !== 'string' || !o.estabelecimento.trim()) return null;
   const ts = new Date(o.timestamp);
   const forma = o.forma === 'prazo' ? 'prazo' : 'avista';
-  const num = v => { const n = Number(v); return isFinite(n) ? n : null; };
+  const num = v => { if(v == null || v === '') return null; const n = Number(v); return isFinite(n) ? n : null; };
   const d = {
     ...o,
     id: String(o.id),
@@ -3749,7 +3935,7 @@ function sanearDespesa(o){
     parcelaNum: forma === 'prazo' ? num(o.parcelaNum) : null,
     parcelaTotal: forma === 'prazo' ? num(o.parcelaTotal) : null
   };
-  if(d.lat === null || d.lon === null){ d.lat = null; d.lon = null; }
+  if(d.lat === null || d.lon === null || (d.lat === 0 && d.lon === 0)){ d.lat = null; d.lon = null; } /* 0,0 = sem localização */
   d.cnpj = typeof o.cnpj === 'string' ? o.cnpj.replace(/\D/g,'').slice(0,14) : '';
   if(d.dataCompra && !RE_DATA.test(String(d.dataCompra))) delete d.dataCompra;
   if(d.valorTotalCompra !== undefined) d.valorTotalCompra = num(d.valorTotalCompra);
@@ -3987,7 +4173,7 @@ function atualizarDatalist(){
 /* ==================== RENDER GERAL ==================== */
 function renderTudo(){
   /* cada parte é desenhada isoladamente: um erro numa tela não impede as outras */
-  [renderPainel, renderHistorico, renderParceladas, renderEstabelecimentos, atualizarDatalist,
+  [renderPainel, renderHistorico, renderParceladas, renderEstabelecimentos, renderConferir, atualizarDatalist,
    atualizarInfoBackup, initSelectoresRelatorio, renderRelatorios, renderAuditoria,
    ()=>{ if(mapa) renderMapa(); }].forEach(fn=>{
     try{ fn(); }catch(e){ console.error('Falha ao desenhar '+(fn.name||'mapa'), e); }
@@ -4098,6 +4284,13 @@ async function init(){
     });
     if(cfgTema && cfgTema.valor && !lerTemaSalvo()){ TEMA_PREF = cfgTema.valor; aplicarTema(); salvarTema(); }
 
+    const cfgConf = await new Promise(res=>{
+      const r = tx('config').get('conferidos');
+      r.onsuccess = ()=>res(r.result);
+      r.onerror = ()=>res(null);
+    });
+    if(cfgConf && Array.isArray(cfgConf.valor)) conferidos = new Set(cfgConf.valor.filter(x=>typeof x === 'string'));
+
     const brutos = await dbGetAll('despesas');
     auditoria = (await dbGetAll('auditoria')).filter(l=>l && typeof l.quando === 'string');
     auditoria.sort((a,b)=>b.quando.localeCompare(a.quando));
@@ -4114,9 +4307,20 @@ async function init(){
     if(extras.length) categorias = [...categorias, ...extras];
     salvarCategorias();
 
+    /* uma vez só: a Alianz (seguro do carro) passa para a categoria SEGUROS */
+    const cfgSeg = await new Promise(res=>{
+      const r = tx('config').get('seguros-criada');
+      r.onsuccess = ()=>res(r.result);
+      r.onerror = ()=>res(null);
+    });
+    if(!cfgSeg) despesas.forEach(d=>{
+      if(/\bALL?IANZ\b/.test(d.estabelecimento) && d.categoria !== 'SEGUROS'){ d.categoria = 'SEGUROS'; d.alteradoEm = new Date().toISOString(); }
+    });
+
     const porId = new Map(brutos.filter(Boolean).map(b=>[b.id, JSON.stringify(b)]));
     const alterados = despesas.filter(d=>JSON.stringify(d) !== porId.get(d.id));
     if(alterados.length) await dbPutMuitos('despesas', alterados);
+    if(!cfgSeg) await dbPut('config',{chave:'seguros-criada', valor:true});
 
     preencherCategorias();
     initSelectoresRelatorio();
