@@ -5,7 +5,8 @@ Aplicativo web (PWA) para registrar despesas pessoais e profissionais pelo celul
 Endereço publicado: https://schibelgs.github.io/Compras-GPS/
 
 ## Funcionalidades
-- **Painel:** registro de compra à vista ou parcelada (2x a 48x), com data e horário editáveis, categoria, estabelecimento, tipo (pessoal/profissional), observações e GPS com endereço.
+- **Painel:** lançamento numa tela só, com teclado próprio para o valor, loja sugerida pelo GPS e categorias em botões. Compra à vista ou parcelada (2x a 48x), com data e horário editáveis, categoria, estabelecimento, tipo (pessoal/profissional), observações e GPS com endereço.
+- **Navegação:** pela barra de baixo ou deslizando o dedo para os lados (Painel, Histórico, Parcelas, Estab., Mapa, Relatórios, Auditoria).
 - **Histórico:** filtros por período, categoria, tipo e forma, além de busca por estabelecimento. Permite editar, excluir (com opção de desfazer) e marcar parcelas como pagas.
 - **Parcelas:** totais pago e a pagar, lista de compras parceladas e próximas parcelas, com destaque para as atrasadas.
 - **Estabelecimentos:** ranking por valor gasto e detalhes de cada local.
