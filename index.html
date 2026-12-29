@@ -376,7 +376,8 @@ body{font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans
 /* a faixa do relógio do iPhone tem letras brancas: fica sempre escura */
 header{background:linear-gradient(var(--barra),var(--barra)) 0 0/100% env(safe-area-inset-top) no-repeat,var(--cinza-claro);color:var(--texto);box-shadow:none;padding-bottom:8px}
 @supports(padding:max(0px)){header{padding-top:calc(10px + env(safe-area-inset-top))}}
-header h1{font-size:22px;font-weight:800;letter-spacing:-.6px;line-height:1.2;white-space:nowrap}
+header h1{display:flex;align-items:center;gap:9px;min-width:0;font-size:20px;font-weight:800;letter-spacing:-.6px;line-height:1.2;white-space:nowrap}
+.logomarca{flex:none;filter:var(--filtro-marca)}
 .tema-btn,.tema-btn:hover{background:var(--card);color:var(--texto);width:40px;height:40px;flex:none}
 main{padding-top:6px}
 .card,.kpi{border-radius:24px;box-shadow:none}
@@ -417,7 +418,7 @@ nav button.ativo{background:var(--barra-ativa);color:var(--barra-ativa-texto)}
 nav button .ico .i{margin:auto}
 .menu-mais{border-radius:24px;bottom:calc(68px + max(0px,env(safe-area-inset-bottom) - 12px))}
 .menu-mais button{border-radius:16px}
-@media(max-width:360px){header h1{font-size:19px}.totais strong{font-size:20px}}
+@media(max-width:360px){header h1{font-size:18px;gap:7px}.totais strong{font-size:20px}}
 /* listas: mesma linha em todas as telas */
 .linha{display:flex;justify-content:space-between;gap:12px;padding:12px 0 6px;border-bottom:1px solid var(--borda-suave)}
 .linha:last-child{border-bottom:0}
@@ -649,7 +650,7 @@ function aplicarTema(){
     st.id = 'tema-vars';
     document.head.appendChild(st);
   }
-  st.textContent = ':root{'+Object.keys(v).map(k=>k+':'+v[k]).join(';')+';color-scheme:'+(e?'dark':'light')+'}';
+  st.textContent = ':root{'+Object.keys(v).map(k=>k+':'+v[k]).join(';')+';color-scheme:'+(e?'dark':'light')+';--filtro-marca:'+(e?'brightness(0) invert(1)':'none')+'}';
 
   document.documentElement.classList.toggle('tema-escuro', e);
   const meta = document.querySelector('meta[name="theme-color"]');
@@ -668,7 +669,7 @@ aplicarTema();
 
 <header>
   <div class="top">
-    <h1>Controle de Despesas</h1>
+    <h1><img class="logomarca" src="./logomarca.png" width="26" height="34" alt="Schibelgs Representações"><span>Controle de Despesas</span></h1>
     <div class="top-dir">
       <span class="badge oculto" id="badge-status">Local</span>
       <button class="tema-btn" id="btn-tema" type="button" aria-label="Escolher tema de cores" title="Temas de cores"><svg class="i" aria-hidden="true"><use href="#i-cores"/></svg></button>

@@ -23,7 +23,8 @@ Endereço publicado: https://schibelgs.github.io/Compras-GPS/
 | `index.html` | O aplicativo completo (HTML, CSS e JavaScript) |
 | `sw.js` | Service worker: funcionamento offline e cache |
 | `manifest.webmanifest` | Dados de instalação do PWA |
-| `icon-*.png` | Ícones |
+| `icon-*.png` | Ícones (cifrão com a logomarca) |
+| `logomarca.png` | Logomarca do topo do app |
 | `vendor/` | Bibliotecas Leaflet 1.9.4 (mapa), Chart.js 4.4.1 (gráficos), PP-OCRv6 com ONNX Runtime Web 1.31.1 (leitura da foto do comprovante, feita no próprio celular; modelos reduzidos aos caracteres do português) Tesseract.js 5.1.1 (leitor reserva) e a fonte Manrope, servidas pelo próprio site para o app funcionar offline. As licenças estão em cada pasta. |
 
 ## Publicar uma nova versão
