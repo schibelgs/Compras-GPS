@@ -593,7 +593,7 @@ function resolverTema(pref){
 function corCat(i){
   const t = TEMA_ATUAL;
   if(i < 0) return t.cinza;
-  /* passo e tons medidos para que nenhuma das 28 categorias fique com a cor de outra */
+  /* passo e tons medidos para que nenhuma das 29 categorias fique com a cor de outra */
   const h = (t.hue + i * (t.escuro ? 156 : 174)) % 360;
   const [s, l] = (t.escuro ? [[75,52],[80,64],[70,78],[35,62],[95,58]]
                            : [[75,32],[80,48],[60,60],[35,40],[85,40]])[i % 5];
@@ -946,7 +946,7 @@ const CATEGORIAS_PADRAO = [
   'VIAGENS','IMPOSTOS E TAXAS','SERVIÇOS PROFISSIONAIS','OUTRAS DESPESAS','MAÇONARIA',
   'ESPORTES','BARBEIRO','ESTACIONAMENTO','FARMÁCIA','ALIMENTAÇÃO (RESTAURANTE)',
   'FLORES E PRESENTES','TRANSPORTE (UBER, TÁXI, ÔNIBUS)','CASA E UTILIDADES','CONTAS FIXAS','VESTUÁRIO',
-  'LAZER','EDUCAÇÃO','MATERIAL DE TRABALHO'
+  'LAZER','EDUCAÇÃO','MATERIAL DE TRABALHO','SEGUROS'
 ];
 const CATEGORIA_OUTRAS = 'OUTRAS DESPESAS';
 /* nomes antigos do app que mudaram para o nome do Financeiro */
@@ -2316,6 +2316,7 @@ function ultimaCompraPorCnpj(cnpj){
 
 /* sugestão de categoria pelo nome da loja (só usa categorias que existem no app) */
 const PALAVRAS_CATEGORIA = [
+  [/SEGURADORA|\bSEGUROS\b|\bALL?IANZ\b/, 'SEGUROS'],
   [/FLOR|FLORICULT|PRESENTE|BIJU/, 'FLORES E PRESENTES'],
   [/POSTO|COMBUST|AUTO ?POSTO|PETRO|SHELL|IPIRANGA|\bBR\b/, 'COMBUSTÍVEL'],
   [/FARMA|DROGA|DROGARIA|PAGUE ?MENOS/, 'FARMÁCIA'],
@@ -4306,9 +4307,20 @@ async function init(){
     if(extras.length) categorias = [...categorias, ...extras];
     salvarCategorias();
 
+    /* uma vez só: a Alianz (seguro do carro) passa para a categoria SEGUROS */
+    const cfgSeg = await new Promise(res=>{
+      const r = tx('config').get('seguros-criada');
+      r.onsuccess = ()=>res(r.result);
+      r.onerror = ()=>res(null);
+    });
+    if(!cfgSeg) despesas.forEach(d=>{
+      if(/\bALL?IANZ\b/.test(d.estabelecimento) && d.categoria !== 'SEGUROS'){ d.categoria = 'SEGUROS'; d.alteradoEm = new Date().toISOString(); }
+    });
+
     const porId = new Map(brutos.filter(Boolean).map(b=>[b.id, JSON.stringify(b)]));
     const alterados = despesas.filter(d=>JSON.stringify(d) !== porId.get(d.id));
     if(alterados.length) await dbPutMuitos('despesas', alterados);
+    if(!cfgSeg) await dbPut('config',{chave:'seguros-criada', valor:true});
 
     preencherCategorias();
     initSelectoresRelatorio();
