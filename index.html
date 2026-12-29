@@ -131,7 +131,6 @@ tr:last-child td{border-bottom:none}
 .pill.prof{background:var(--prof-bg);color:var(--prof-fg)}
 .pill.parc{background:var(--parc-bg);color:var(--parc)}
 .pill.paga{background:var(--ok-bg);color:var(--ok)}
-.pill.aberta{background:var(--erro-bg);color:var(--erro)}
 .vazio{text-align:center;padding:36px 16px;color:var(--cinza);font-size:14px}
 .vazio .ico{font-size:34px;display:block;margin-bottom:10px;opacity:.5}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--borda);
@@ -676,8 +675,8 @@ aplicarTema();
 <section id="view-parceladas" class="oculto">
   <div class="kpis">
     <div class="kpi"><div class="lbl">Total parcelado</div><div class="val" id="p-total">R$ 0,00</div></div>
-    <div class="kpi"><div class="lbl">Já pago</div><div class="val" id="p-pago">R$ 0,00</div></div>
-    <div class="kpi"><div class="lbl">A pagar</div><div class="val alerta" id="p-aberto">R$ 0,00</div></div>
+    <div class="kpi"><div class="lbl">Já lançado</div><div class="val" id="p-lancado">R$ 0,00</div></div>
+    <div class="kpi"><div class="lbl">Próximas</div><div class="val alerta" id="p-proximas">R$ 0,00</div></div>
   </div>
 
   <div class="card">
@@ -965,6 +964,10 @@ function hojeISO(){
 /* compra não pode ter data depois de hoje (datas ISO comparam como texto) */
 function dataFutura(iso){ return !!iso && iso > hojeISO(); }
 
+/* Parcela é compra no cartão: entra sozinha na soma quando chega o dia dela. Não
+   existe marcar como paga nem parcela atrasada (o campo "pago" antigo não é mais lido). */
+function jaLancada(d){ return d.data <= hojeISO(); }
+
 function mesISO(dt){
   return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');
 }
@@ -1117,7 +1120,24 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState !== 'visible' || $('#valor').value) return;
   $('#data-compra').value = hojeISO();
   $('#hora-compra').value = horaAgora();
+  acompanharDataDaCompra();
   atualizarBotoesLancar();
+});
+
+/* a 1ª parcela entra no dia da compra, a não ser que você escolha outra data */
+let primeiraParcelaManual = false;
+function acompanharDataDaCompra(){
+  if(!primeiraParcelaManual || !$('#primeira-parcela').value) $('#primeira-parcela').value = $('#data-compra').value || hojeISO();
+}
+$('#data-compra').addEventListener('change', acompanharDataDaCompra);
+$('#primeira-parcela').addEventListener('change', ()=>{ primeiraParcelaManual = !!$('#primeira-parcela').value; });
+
+/* virou o dia com o app aberto: as parcelas de hoje entram na soma */
+let diaDesenhado = hojeISO();
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState !== 'visible' || !db || diaDesenhado === hojeISO()) return;
+  diaDesenhado = hojeISO();
+  renderTudo();
 });
 
 function setModoCompra(modo){
@@ -1129,9 +1149,8 @@ function setModoCompra(modo){
   if(!$('#data-compra').value) $('#data-compra').value = hojeISO();
   if(!$('#hora-compra').value) $('#hora-compra').value = horaAgora();
 
-  if(modo === 'prazo' && !$('#primeira-parcela').value){
-    $('#primeira-parcela').value = hojeISO();
-  }
+  if(modo === 'avista') primeiraParcelaManual = false;
+  acompanharDataDaCompra();
   atualizarResumoParcela();
   atualizarBotoesLancar();
 }
@@ -2567,9 +2586,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape') fecharMenuMais();})
 /* ==================== PAINEL ==================== */
 function renderPainel(){
   const hoje = hojeISO();
-  /* compras a prazo ficam só na aba Parcelas; o Painel mostra apenas à vista */
-  const avista = despesas.filter(d=>d.forma !== 'prazo');
-  const doDia = avista.filter(d=>d.data === hoje);
+  /* à vista e parcelas que já entraram; as próximas ficam na aba Parcelas */
+  const lancadas = despesas.filter(jaLancada);
+  const doDia = lancadas.filter(d=>d.data === hoje);
   const total = doDia.reduce((s,d)=>s+d.valor,0);
 
   $('#kpi-total').textContent = brl(total);
@@ -2577,11 +2596,11 @@ function renderPainel(){
   $('#kpi-mes').textContent = brl(despesas.filter(d=>d.data.startsWith(mesAtualP)).reduce((s,d)=>s+d.valor,0));
   atualizarBotoesLancar();
 
-  const ultimos = [...avista].sort((a,b)=>b.timestamp.localeCompare(a.timestamp)).slice(0,5);
+  const ultimos = [...lancadas].sort((a,b)=>b.timestamp.localeCompare(a.timestamp)).slice(0,5);
   const el = $('#ultimos');
 
   if(!ultimos.length){
-    el.innerHTML = '<div class="vazio"><span class="ico">🧾</span>Nenhuma compra à vista registrada.</div>';
+    el.innerHTML = '<div class="vazio"><span class="ico">🧾</span>Nenhuma compra registrada.</div>';
     return;
   }
 
@@ -2641,7 +2660,7 @@ function renderHistorico(){
       <td data-label="Estabelecimento">
         ${esc(d.estabelecimento)}
         ${d.forma==='prazo' ? `<div><span class="pill parc">${d.parcelaNum}/${d.parcelaTotal}</span>
-          <span class="pill ${d.pago?'paga':'aberta'}" style="margin-left:4px">${d.pago?'Paga':'A pagar'}</span></div>` : ''}
+          <span class="pill ${jaLancada(d)?'paga':''}" style="margin-left:4px">${jaLancada(d)?'Lançada':'Próxima'}</span></div>` : ''}
         ${d.obs ? '<div style="font-size:11px;color:var(--cinza)">'+esc(d.obs)+'</div>' : ''}
       </td>
       <td data-label="Categoria"><span class="pill" style="background:${corCategoria(d.categoria)}18;color:${corCategoria(d.categoria)}">${esc(d.categoria)}</span></td>
@@ -2649,7 +2668,6 @@ function renderHistorico(){
       <td data-label="Valor" class="valor">${brl(d.valor)}</td>
       <td data-label="GPS">${d.lat ? `<a href="https://www.google.com/maps?q=${d.lat},${d.lon}" target="_blank" rel="noopener" style="color:var(--azul-medio);text-decoration:none;font-size:16px">📍</a>` : '<span style="color:var(--cinza);opacity:.5">—</span>'}</td>
       <td data-label="Ações"><div class="acoes">
-        ${d.forma==='prazo' ? `<button class="ico-btn" data-acao="pagar" data-id="${esc(d.id)}" title="${d.pago?'Marcar como não paga':'Marcar como paga'}">${d.pago?'↩️':'✅'}</button>` : ''}
         <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar">✏️</button>
         <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir">🗑️</button>
       </div></td>
@@ -2668,21 +2686,20 @@ function renderParceladas(){
   const prazo = despesas.filter(d=>d.forma === 'prazo');
 
   const total = prazo.reduce((s,d)=>s+d.valor,0);
-  const pago = prazo.filter(d=>d.pago).reduce((s,d)=>s+d.valor,0);
-  const aberto = total - pago;
+  const lancado = prazo.filter(jaLancada).reduce((s,d)=>s+d.valor,0);
 
   $('#p-total').textContent = brl(total);
-  $('#p-pago').textContent = brl(pago);
-  $('#p-aberto').textContent = brl(aberto);
+  $('#p-lancado').textContent = brl(lancado);
+  $('#p-proximas').textContent = brl(total - lancado);
 
   const grupos = {};
   prazo.forEach(d=>{
     if(!grupos[d.grupoId]) grupos[d.grupoId] = { grupoId:d.grupoId, estabelecimento:d.estabelecimento,
-      categoria:d.categoria, tipo:d.tipo, total:0, qtd:0, pagas:0, itens:[] };
+      categoria:d.categoria, tipo:d.tipo, total:0, qtd:0, lancadas:0, itens:[] };
     const g = grupos[d.grupoId];
     g.total += d.valor;
     g.qtd++;
-    if(d.pago) g.pagas++;
+    if(jaLancada(d)) g.lancadas++;
     g.itens.push(d);
   });
 
@@ -2693,58 +2710,35 @@ function renderParceladas(){
     el.innerHTML = '<div class="vazio"><span class="ico">💳</span>Nenhuma compra parcelada registrada.</div>';
   }else{
     el.innerHTML = lista.map(g=>{
-      const restante = g.total - g.itens.filter(d=>d.pago).reduce((s,d)=>s+d.valor,0);
+      const restante = g.total - g.itens.filter(jaLancada).reduce((s,d)=>s+d.valor,0);
       return `
       <div class="estab-item" data-acao="grupo" data-id="${esc(g.grupoId)}">
         <div style="min-width:0">
           <div class="nome">${esc(g.estabelecimento)}</div>
-          <div class="meta">${g.qtd}x · ${esc(g.categoria)} · ${g.pagas} de ${g.qtd} pagas</div>
-          <div class="meta" style="color:var(--alerta);font-weight:600">Falta ${brl(restante)}</div>
+          <div class="meta">${g.qtd}x · ${esc(g.categoria)} · ${g.lancadas} de ${g.qtd} lançadas</div>
+          ${g.lancadas < g.qtd ? `<div class="meta" style="color:var(--alerta);font-weight:600">Próximas: ${brl(restante)}</div>` : ''}
         </div>
         <div class="total">${brl(g.total)}</div>
       </div>`;
     }).join('');
   }
 
-  const hoje = hojeISO();
   const proximas = prazo
-    .filter(d=>!d.pago)
+    .filter(d=>!jaLancada(d))
     .sort((a,b)=>a.data.localeCompare(b.data))
     .slice(0,12);
 
   const el2 = $('#proximas-parcelas');
   if(!proximas.length){
-    el2.innerHTML = '<div class="vazio"><span class="ico">✅</span>Nenhuma parcela em aberto.</div>';
+    el2.innerHTML = '<div class="vazio"><span class="ico">✅</span>Nenhuma próxima parcela.</div>';
   }else{
     el2.innerHTML = proximas.map(d=>`
       <div class="parcela-linha">
         <span class="num">${d.parcelaNum}/${d.parcelaTotal}</span>
-        <span class="venc">${esc(d.estabelecimento)}<br>${dataBR(d.data)}
-          ${d.data < hoje ? '<span class="pill aberta" style="margin-left:4px">Atrasada</span>' : ''}</span>
+        <span class="venc">${esc(d.estabelecimento)}<br>${dataBR(d.data)}</span>
         <span class="vl">${brl(d.valor)}</span>
-        <button class="ico-btn" data-acao="pagar" data-id="${esc(d.id)}" title="Marcar como paga">✅</button>
       </div>
     `).join('');
-  }
-}
-
-async function alternarPago(id){
-  const d = despesas.find(x=>x.id === id);
-  if(!d) return;
-  const antes = JSON.parse(JSON.stringify(d));
-  d.pago = !d.pago;
-  d.alteradoEm = new Date().toISOString();
-
-  try{
-    await dbPut('despesas', d);
-    await registrarAuditoria('pagar', d.id,
-      (d.pago?'Parcela paga':'Parcela reaberta')+' '+d.parcelaNum+'/'+d.parcelaTotal+' de '+brl(d.valor),
-      antes, JSON.parse(JSON.stringify(d)));
-    toast(d.pago ? 'Parcela marcada como paga' : 'Parcela reaberta','ok');
-    renderTudo();
-  }catch(e){
-    Object.assign(d, antes);
-    toast('Erro ao atualizar','erro');
   }
 }
 
@@ -2752,24 +2746,23 @@ function verGrupo(grupoId){
   const itens = despesas.filter(d=>d.grupoId === grupoId).sort((a,b)=>a.data.localeCompare(b.data));
   if(!itens.length) return;
   const total = itens.reduce((s,d)=>s+d.valor,0);
-  const pago = itens.filter(d=>d.pago).reduce((s,d)=>s+d.valor,0);
+  const lancado = itens.filter(jaLancada).reduce((s,d)=>s+d.valor,0);
 
   $('#modal-root').innerHTML = `
   <div class="modal" id="modal-grupo">
     <div class="modal-conteudo">
       <h3>${esc(itens[0].estabelecimento)}</h3>
       <div class="total-periodo" style="margin-bottom:14px">
-        <span>${itens.length}x · pago ${brl(pago)}</span>
+        <span>${itens.length}x · lançado ${brl(lancado)}</span>
         <span>${brl(total)}</span>
       </div>
       ${itens.map(d=>`
         <div class="parcela-linha">
           <span class="num">${d.parcelaNum}/${d.parcelaTotal}</span>
           <span class="venc">${dataBR(d.data)}<br>
-            <span class="pill ${d.pago?'paga':'aberta'}">${d.pago?'Paga':'A pagar'}</span>
+            <span class="pill ${jaLancada(d)?'paga':''}">${jaLancada(d)?'Lançada':'Próxima'}</span>
           </span>
           <span class="vl">${brl(d.valor)}</span>
-          <button class="ico-btn" data-acao="pagar-grupo" data-id="${esc(d.id)}" title="${d.pago?'Marcar como não paga':'Marcar como paga'}">${d.pago?'↩️':'✅'}</button>
         </div>
       `).join('')}
       <button class="btn btn-sec" style="margin-top:14px" data-acao="fechar">Fechar</button>
@@ -3101,15 +3094,8 @@ document.addEventListener('click', async e=>{
   switch(el.dataset.acao){
     case 'editar': abrirEdicao(id); break;
     case 'excluir': abrirExclusao(id); break;
-    case 'pagar': alternarPago(id); break;
     case 'grupo': verGrupo(id); break;
     case 'fechar': fecharModal(); break;
-    case 'pagar-grupo': {
-      const d = despesas.find(x=>x.id === id);
-      await alternarPago(id);
-      if(d && $('#modal-grupo')) verGrupo(d.grupoId); /* mantém a janela aberta, atualizada */
-      break;
-    }
   }
 });
 
@@ -3473,7 +3459,7 @@ $('#exp-csv').addEventListener('click', ()=>{
     d.tipo, d.valor.toFixed(2).replace('.',','),
     d.forma==='prazo'?'Parcelada':'À vista',
     d.forma==='prazo'?d.parcelaNum+'/'+d.parcelaTotal:'',
-    d.forma==='prazo'?(d.pago?'Paga':'A pagar'):'Paga',
+    jaLancada(d)?'Paga':'A pagar', /* palavras mantidas para quem lê a planilha */
     d.lat||'', d.lon||'', d.endereco||'', d.obs||'', d.cnpj?formatarCnpj(d.cnpj):'']));
 
   const csv = linhas.map(l=>l.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
@@ -3544,7 +3530,7 @@ $('#exp-excel').addEventListener('click', ()=>{
     Math.round(d.valor*100)/100,
     d.forma==='prazo'?'Parcelada':'À vista',
     d.forma==='prazo'?d.parcelaNum+'/'+d.parcelaTotal:'',
-    d.forma==='prazo'?(d.pago?'Paga':'A pagar'):'Paga',
+    jaLancada(d)?'Paga':'A pagar', /* palavras mantidas para quem lê a planilha */
     d.lat==null?'':d.lat, d.lon==null?'':d.lon, d.endereco||'', d.obs||'', d.cnpj?formatarCnpj(d.cnpj):'']));
   const total = Math.round(lista.reduce((s,d)=>s+d.valor,0)*100)/100;
   linhas.push(['TOTAL','','','','',total]);
@@ -4072,7 +4058,6 @@ window.abrirTemas = abrirTemas;
 window.abrirExclusao = abrirExclusao;
 window.fecharModal = fecharModal;
 window.verEstabelecimento = verEstabelecimento;
-window.alternarPago = alternarPago;
 window.verGrupo = verGrupo;
 </script>
 </body>

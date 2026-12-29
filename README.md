@@ -7,8 +7,8 @@ Endereço publicado: https://schibelgs.github.io/Compras-GPS/
 ## Funcionalidades
 - **Painel:** lançamento numa tela só, com teclado próprio para o valor, loja sugerida pelo GPS e categorias em botões. Compra à vista ou parcelada (2x a 48x), com data e horário editáveis, categoria, estabelecimento, tipo (pessoal/profissional), observações e GPS com endereço.
 - **Navegação:** pela barra de baixo ou deslizando o dedo para os lados (Painel, Histórico, Parcelas, Estab., Mapa, Relatórios, Auditoria).
-- **Histórico:** filtros por período, categoria, tipo e forma, além de busca por estabelecimento. Permite editar, excluir (com opção de desfazer) e marcar parcelas como pagas.
-- **Parcelas:** totais pago e a pagar, lista de compras parceladas e próximas parcelas, com destaque para as atrasadas.
+- **Histórico:** filtros por período, categoria, tipo e forma, além de busca por estabelecimento. Permite editar, excluir (com opção de desfazer).
+- **Parcelas:** total já lançado e próximas parcelas. Como a compra é no cartão, cada parcela entra sozinha na soma no dia dela, sem precisar marcar como paga.
 - **Estabelecimentos:** ranking por valor gasto e detalhes de cada local.
 - **Mapa:** compras com GPS no mapa (OpenStreetMap).
 - **Relatórios:** por mês ou por período personalizado, com comparativo, gráficos e exportação em Excel (.xlsx), CSV e PDF.
