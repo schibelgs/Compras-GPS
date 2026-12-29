@@ -3,12 +3,13 @@
    (o cache é só reserva para uso offline). Por isso uma versão nova publicada
    aparece sem precisar trocar CACHE_VERSION; troque-o apenas se mudar a lista
    APP_SHELL ou quiser forçar a limpeza do cache antigo. */
-const CACHE_VERSION = 'controle-despesas-mobile-v16';
+const CACHE_VERSION = 'controle-despesas-mobile-v17';
 /* O leitor de comprovantes (~15 MB na rede) fica num cache próprio, para não ser
    baixado de novo a cada versão do app. Troque o número só se trocar os arquivos. */
 const CACHE_LEITOR = 'leitor-comprovantes-v1';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
-  './vendor/leaflet/leaflet.css', './vendor/leaflet/leaflet.js', './vendor/chartjs/chart.umd.min.js',
+  './vendor/manrope/manrope-latin-500-normal.woff2', './vendor/manrope/manrope-latin-700-normal.woff2',
+  './vendor/manrope/manrope-latin-800-normal.woff2', './vendor/leaflet/leaflet.css', './vendor/leaflet/leaflet.js', './vendor/chartjs/chart.umd.min.js',
   './vendor/leaflet/images/marker-icon.png', './vendor/leaflet/images/marker-icon-2x.png',
   './vendor/leaflet/images/marker-shadow.png', './vendor/leaflet/images/layers.png', './vendor/leaflet/images/layers-2x.png'];
 

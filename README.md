@@ -15,7 +15,7 @@ Endereço publicado: https://schibelgs.github.io/Compras-GPS/
 - **Backup:** download e restauração de um arquivo JSON. O arquivo é validado antes da restauração, e uma cópia de segurança é baixada antes de restaurar ou de apagar tudo.
 - **Categorias:** é possível criar, renomear e remover categorias próprias (menu Mais → Categorias).
 - **Auditoria:** histórico de criações, edições, exclusões e pagamentos.
-- **Temas:** 10 temas de cores, mais o modo automático (claro/escuro do sistema).
+- **Temas:** 11 temas de cores (o padrão é Moderna), mais o modo automático (claro/escuro do sistema).
 
 ## Arquivos
 | Arquivo | Função |
@@ -24,7 +24,7 @@ Endereço publicado: https://schibelgs.github.io/Compras-GPS/
 | `sw.js` | Service worker: funcionamento offline e cache |
 | `manifest.webmanifest` | Dados de instalação do PWA |
 | `icon-*.png` | Ícones |
-| `vendor/` | Bibliotecas Leaflet 1.9.4 (mapa), Chart.js 4.4.1 (gráficos), PP-OCRv6 com ONNX Runtime Web 1.31.1 (leitura da foto do comprovante, feita no próprio celular; modelos reduzidos aos caracteres do português) e Tesseract.js 5.1.1 (leitor reserva), servidas pelo próprio site para o app funcionar offline. As licenças estão em cada pasta. |
+| `vendor/` | Bibliotecas Leaflet 1.9.4 (mapa), Chart.js 4.4.1 (gráficos), PP-OCRv6 com ONNX Runtime Web 1.31.1 (leitura da foto do comprovante, feita no próprio celular; modelos reduzidos aos caracteres do português) Tesseract.js 5.1.1 (leitor reserva) e a fonte Manrope, servidas pelo próprio site para o app funcionar offline. As licenças estão em cada pasta. |
 
 ## Publicar uma nova versão
 1. Envie os arquivos alterados para a branch `main`, mantendo a mesma estrutura de pastas e incluindo `vendor/`.

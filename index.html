@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#1e3a8a">
+<meta name="theme-color" content="#101312">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Despesas">
@@ -378,6 +378,60 @@ html.tema-escuro .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightne
     --cinza:#64748b!important;--borda:#ddd!important;--borda-suave:#eee!important;
     --azul:#1e3a8a!important;--azul-claro:#eff6ff!important}
 }
+
+/* ===== CARA MODERNA ===== */
+/* só formas e letras; as cores vêm do tema escolhido */
+@font-face{font-family:Manrope;font-weight:500;font-display:swap;src:url(./vendor/manrope/manrope-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Manrope;font-weight:700;font-display:swap;src:url(./vendor/manrope/manrope-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Manrope;font-weight:800;font-display:swap;src:url(./vendor/manrope/manrope-latin-800-normal.woff2) format("woff2")}
+body{font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-weight:500}
+.i{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+/* a faixa do relógio do iPhone tem letras brancas: fica sempre escura */
+header{background:linear-gradient(var(--barra),var(--barra)) 0 0/100% env(safe-area-inset-top) no-repeat,var(--cinza-claro);color:var(--texto);box-shadow:none;padding-bottom:8px}
+@supports(padding:max(0px)){header{padding-top:calc(10px + env(safe-area-inset-top))}}
+header h1{font-size:22px;font-weight:800;letter-spacing:-.6px;line-height:1.2;white-space:nowrap}
+.tema-btn,.tema-btn:hover{background:var(--card);color:var(--texto);width:40px;height:40px;flex:none}
+main{padding-top:6px}
+.card,.kpi{border-radius:24px;box-shadow:none}
+.card h2::before{display:none}
+.card h2,.sec-title{text-transform:none;letter-spacing:-.3px;font-size:18px;font-weight:800;color:var(--texto)}
+.modal-conteudo h3{font-size:19px;font-weight:800;letter-spacing:-.3px}
+label,.cf-valor-box label,.cf-rotulo,.kpi .lbl,th,#view-historico td::before{text-transform:none;letter-spacing:0;font-size:13px;font-weight:700}
+.kpi .lbl{font-size:12px}
+.kpi .val{font-weight:800}
+.totais span{display:flex;flex-direction:column;line-height:1.15;font-size:13px}
+.totais span + span{text-align:right}
+.totais strong{font-size:24px;font-weight:800;letter-spacing:-.8px;color:var(--texto)}
+input,select,textarea,.lancar .lancar-estab,.lancar-tres > *,details.filtros-box > summary{border-color:transparent;background-color:var(--campo);border-radius:14px}
+.lancar-estab input,.visor input{background:none}
+.lancar-foto{border-color:transparent;border-radius:14px;color:var(--destaque-texto)}
+.lancar-foto .i{width:22px;height:22px;margin:0 auto 1px}
+#rotulo-loja.aqui::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--destaque-texto);margin-right:5px;vertical-align:1px}
+.visor{color:var(--texto)}
+.visor input{font-size:46px;letter-spacing:-2px}
+.visor > span{color:var(--cinza);top:20px}
+#cat-rapidas > *{border-radius:999px;border-color:transparent;color:var(--texto)}
+#cat-rapidas > .ativo{background:var(--destaque);border-color:transparent;color:#fff}
+.teclado{gap:0}
+.teclado button{background:none;border-radius:18px;font-size:27px;font-weight:700}
+.teclado button:active{background:var(--campo)}
+.btn{border-radius:999px;font-weight:700}
+.btn-primario{font-weight:800;letter-spacing:.2px}
+.btn-sec{background:var(--campo);color:var(--texto);border-color:transparent}
+.btn-sec:hover{background:var(--borda)}
+.total-periodo,.resumo-parcela,.gps-box,.aviso{border-radius:14px}
+#view-historico tr{border-radius:18px}
+.ico-btn{color:var(--cinza)}
+.gps-box .ico .i{width:22px;height:22px}
+.toast{border-radius:18px}
+nav{left:12px;right:12px;bottom:max(8px,calc(env(safe-area-inset-bottom) - 12px));max-width:560px;margin:0 auto;padding:4px;border:0;border-radius:999px;background:var(--barra);box-shadow:0 8px 24px rgba(0,0,0,.28)}
+nav.escondida{transform:translateY(calc(100% + 40px))}
+nav button{color:var(--barra-texto);border-radius:999px}
+nav button.ativo{background:var(--barra-ativa);color:var(--barra-ativa-texto)}
+nav button .ico .i{margin:auto}
+.menu-mais{border-radius:24px;bottom:calc(68px + max(0px,env(safe-area-inset-bottom) - 12px))}
+.menu-mais button{border-radius:16px}
+@media(max-width:360px){header h1{font-size:19px}.totais strong{font-size:20px}}
 </style>
 <script>
 /* ==================== MOTOR DE TEMAS ==================== */
@@ -385,6 +439,10 @@ html.tema-escuro .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightne
    é derivado automaticamente em aplicarTema(), garantindo harmonia dentro de cada paleta. */
 const TEMAS = [
   /* ---------- CLAROS ---------- */
+  { id:'moderna', nome:'Moderna', emoji:'✨', escuro:false,
+    marca:'#101312', prim:'#101312', medio:'#0a7d4f', grad:['#101312','#101312'], destaque:'#0a7d4f',
+    fundo:'#e8ece9', card:'#ffffff', texto:'#101312', cinza:'#56605b', borda:'#e1e6e3',
+    pessoal:'#0a7d4f', prof:'#f0a020', hue:155 },
   { id:'oceano', nome:'Oceano', emoji:'🌊', escuro:false,
     marca:'#1e3a8a', prim:'#1e3a8a', medio:'#2563eb', grad:['#1e3a8a','#2563eb'],
     fundo:'#f1f5f9', card:'#ffffff', texto:'#0f172a', cinza:'#64748b', borda:'#e2e8f0',
@@ -461,13 +519,21 @@ function hslHex(h,s,l){
 function lerTemaSalvo(){
   try{ return localStorage.getItem(TEMA_KEY); }catch(e){ return null; }
 }
-let TEMA_PREF = lerTemaSalvo() || 'oceano';
+/* na primeira abertura com o visual novo, o app passa para o tema Moderna; depois
+   disso vale o tema que você escolher */
+try{
+  if(localStorage.getItem('despesas_visual') !== 'moderna'){
+    localStorage.setItem('despesas_visual', 'moderna');
+    localStorage.setItem(TEMA_KEY, 'moderna');
+  }
+}catch(e){}
+let TEMA_PREF = lerTemaSalvo() || 'moderna';
 let TEMA_ATUAL = TEMAS[0];
 
 function resolverTema(pref){
   if(pref === 'auto'){
     const escuro = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    return TEMAS.find(t=>t.id === (escuro ? 'meia-noite' : 'oceano'));
+    return TEMAS.find(t=>t.id === (escuro ? 'meia-noite' : 'moderna'));
   }
   return TEMAS.find(t=>t.id === pref) || TEMAS[0];
 }
@@ -495,6 +561,13 @@ function aplicarTema(){
   const v = {
     '--azul': t.marca,
     '--prim': t.prim,
+    '--destaque': t.destaque || t.prim,
+    '--destaque-texto': t.destaque || t.marca,
+    '--campo': mixCor(t.texto, t.card, e ? .07 : .055),
+    '--barra': e ? mixCor(t.texto, t.card, .06) : t.texto,
+    '--barra-texto': mixCor('#ffffff', e ? t.card : t.texto, .72),
+    '--barra-ativa': e ? t.prim : t.card,
+    '--barra-ativa-texto': e ? '#ffffff' : t.texto,
     '--azul-medio': t.medio,
     '--azul-claro': mixCor(t.medio, t.card, e ? .16 : .08),
     '--borda-marca': mixCor(t.medio, t.card, e ? .32 : .22),
@@ -530,7 +603,7 @@ function aplicarTema(){
 
   document.documentElement.classList.toggle('tema-escuro', e);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if(meta) meta.setAttribute('content', t.grad[0]);
+  if(meta) meta.setAttribute('content', v['--barra']);
 
   if(typeof Chart !== 'undefined'){
     Chart.defaults.color = t.cinza;
@@ -541,13 +614,14 @@ aplicarTema();
 </script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-painel" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol><symbol id="i-lista" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></symbol><symbol id="i-cartao" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></symbol><symbol id="i-loja" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-mapa" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></symbol><symbol id="i-grafico" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol><symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></symbol><symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5v.01"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-lapis" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></symbol><symbol id="i-lixeira" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-cores" viewBox="0 0 24 24"><path d="M12 3s6.5 6.6 6.5 11a6.5 6.5 0 01-13 0C5.500 9.600 12 3 12 3z"/><path d="M9 14.500a3 3 0 003 3"/></symbol><symbol id="i-local" viewBox="0 0 24 24"><path d="M12 21s7-6.500 7-11.500a7 7 0 00-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol></svg>
 
 <header>
   <div class="top">
-    <h1>CONTROLE DE DESPESAS</h1>
+    <h1>Controle de Despesas</h1>
     <div class="top-dir">
-      <span class="badge" id="badge-status">Local</span>
-      <button class="tema-btn" id="btn-tema" type="button" aria-label="Escolher tema de cores" title="Temas de cores">🎨</button>
+      <span class="badge oculto" id="badge-status">Local</span>
+      <button class="tema-btn" id="btn-tema" type="button" aria-label="Escolher tema de cores" title="Temas de cores"><svg class="i" aria-hidden="true"><use href="#i-cores"/></svg></button>
     </div>
   </div>
 </header>
@@ -566,7 +640,7 @@ aplicarTema();
         <input type="text" id="estabelecimento" placeholder="Nome da loja" autocomplete="off" autocapitalize="characters" list="lista-estab">
       </label>
       <datalist id="lista-estab"></datalist>
-      <button class="lancar-foto" id="btn-foto" type="button" aria-label="Ler comprovante por foto"><span aria-hidden="true">📷</span>Foto</button>
+      <button class="lancar-foto" id="btn-foto" type="button" aria-label="Ler comprovante por foto"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg>Foto</button>
     </div>
     <input type="file" id="file-foto" accept="image/*" capture="environment" class="oculto">
     <div class="aviso oculto" id="sugestao-local"></div>
@@ -610,12 +684,12 @@ aplicarTema();
         <label for="obs">Observações (opcional)</label>
         <textarea id="obs" autocapitalize="characters" placeholder="Ex: almoço com cliente, nota fiscal 1234..."></textarea>
       </div>
-      <button class="btn btn-sec" id="btn-gps" type="button" style="margin-bottom:10px">🎯 CAPTURAR LOCALIZAÇÃO</button>
+      <button class="btn btn-sec" id="btn-gps" type="button" style="margin-bottom:10px">CAPTURAR LOCALIZAÇÃO</button>
     </div>
 
     <!-- com os detalhes fechados, a caixa do GPS só aparece se der erro -->
     <div class="gps-box" id="gps-box">
-      <span class="ico">📍</span>
+      <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-local"/></svg></span>
       <div class="txt" id="gps-txt">
         <strong>Localização GPS</strong>
         Aguardando captura da localização
@@ -762,16 +836,16 @@ aplicarTema();
   <div class="card no-print">
     <h2>Exportar</h2>
     <div class="export-grid">
-      <button class="btn btn-sec" id="exp-excel">📊 Excel</button>
-      <button class="btn btn-sec" id="exp-csv">📄 CSV</button>
-      <button class="btn btn-sec" id="exp-pdf">🖨️ PDF</button>
+      <button class="btn btn-sec" id="exp-excel">Excel</button>
+      <button class="btn btn-sec" id="exp-csv">CSV</button>
+      <button class="btn btn-sec" id="exp-pdf">PDF</button>
     </div>
     <div class="sec-title">Backup completo</div>
     <p id="backup-info" style="font-size:12px;color:var(--cinza);margin-bottom:10px;line-height:1.5"></p>
     <div class="export-grid">
-      <button class="btn btn-sec" id="exp-backup">💾 Baixar backup</button>
-      <button class="btn btn-sec" id="imp-backup">📥 Restaurar</button>
-      <button class="btn btn-perigo-outline" id="limpar-tudo">🗑️ Apagar tudo</button>
+      <button class="btn btn-sec" id="exp-backup">Baixar backup</button>
+      <button class="btn btn-sec" id="imp-backup">Restaurar</button>
+      <button class="btn btn-perigo-outline" id="limpar-tudo">Apagar tudo</button>
     </div>
     <input type="file" id="file-backup" accept=".json" class="oculto">
   </div>
@@ -800,17 +874,17 @@ aplicarTema();
 </main>
 
 <nav id="nav-principal" aria-label="Navegação principal">
-  <button type="button" data-view="painel" class="ativo"><span class="ico">🏠</span><span>Painel</span></button>
-  <button type="button" data-view="historico"><span class="ico">📋</span><span>Histórico</span></button>
-  <button type="button" data-view="parceladas"><span class="ico">💳</span><span>Parcelas</span></button>
-  <button type="button" data-view="estab"><span class="ico">🏪</span><span>Estab.</span></button>
-  <button type="button" id="btn-menu-mais" aria-expanded="false" aria-controls="menu-mais"><span class="ico">☰</span><span class="rotulo">Mais</span></button>
+  <button type="button" data-view="painel" class="ativo"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-painel"/></svg></span><span>Painel</span></button>
+  <button type="button" data-view="historico"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-lista"/></svg></span><span>Histórico</span></button>
+  <button type="button" data-view="parceladas"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-cartao"/></svg></span><span>Parcelas</span></button>
+  <button type="button" data-view="estab"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-loja"/></svg></span><span>Estab.</span></button>
+  <button type="button" id="btn-menu-mais" aria-expanded="false" aria-controls="menu-mais"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-mais"/></svg></span><span class="rotulo">Mais</span></button>
 </nav>
 <div class="menu-mais" id="menu-mais" role="menu" aria-label="Mais opções" hidden>
-  <button type="button" data-view="mapa" role="menuitem"><span class="ico">🗺️</span>Mapa</button>
-  <button type="button" data-view="relatorios" role="menuitem"><span class="ico">📊</span>Relatórios</button>
-  <button type="button" data-view="auditoria" role="menuitem"><span class="ico">🔍</span>Auditoria</button>
-  <button type="button" id="btn-categorias" role="menuitem"><span class="ico">🏷️</span>Categorias</button>
+  <button type="button" data-view="mapa" role="menuitem"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-mapa"/></svg></span>Mapa</button>
+  <button type="button" data-view="relatorios" role="menuitem"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-grafico"/></svg></span>Relatórios</button>
+  <button type="button" data-view="auditoria" role="menuitem"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-lupa"/></svg></span>Auditoria</button>
+  <button type="button" id="btn-categorias" role="menuitem"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-etiqueta"/></svg></span>Categorias</button>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1261,7 +1335,8 @@ function atualizarBotoesLancar(){
     ($('#mais-campos').classList.contains('oculto') ? ' ▾' : ' ▴');
 
   $('#rotulo-loja').textContent = preenchidoPeloLocal && $('#estabelecimento').value &&
-    $('#estabelecimento').value === preenchidoPeloLocal.estabelecimento ? '📍 Você está em' : 'Loja';
+    $('#estabelecimento').value === preenchidoPeloLocal.estabelecimento ? 'Você está em' : 'Loja';
+  $('#rotulo-loja').classList.toggle('aqui', $('#rotulo-loja').textContent !== 'Loja');
 }
 
 /* loja digitada: usa a categoria e o tipo da última compra nela; se for nova, tenta pelo nome */
@@ -2446,7 +2521,7 @@ function navegarPara(view, semAnimar){
   btnMais.classList.toggle('ativo',viewsMais.includes(view));
   /* Mapa, Relatórios e Auditoria ficam dentro do Mais: o botão mostra qual delas está aberta */
   const itemMais = $('#menu-mais').querySelector('button[data-view="'+view+'"]');
-  btnMais.querySelector('.ico').textContent = itemMais ? itemMais.querySelector('.ico').textContent : '☰';
+  btnMais.querySelector('use').setAttribute('href', itemMais ? itemMais.querySelector('use').getAttribute('href') : '#i-mais');
   btnMais.querySelector('.rotulo').textContent = itemMais ? itemMais.lastChild.textContent.trim() : 'Mais';
   btnMais.setAttribute('aria-label', itemMais ? 'Mais opções. Tela atual: '+itemMais.lastChild.textContent.trim() : 'Mais opções');
   principal.querySelectorAll('button').forEach(b=>{
@@ -2600,7 +2675,7 @@ function renderPainel(){
   const el = $('#ultimos');
 
   if(!ultimos.length){
-    el.innerHTML = '<div class="vazio"><span class="ico">🧾</span>Nenhuma compra registrada.</div>';
+    el.innerHTML = '<div class="vazio">Nenhuma compra registrada.</div>';
     return;
   }
 
@@ -2614,8 +2689,8 @@ function renderPainel(){
       </div>
       <div style="display:flex;align-items:center;gap:6px">
         <div class="total">${brl(d.valor)}</div>
-        <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar">✏️</button>
-        <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir">🗑️</button>
+        <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar"><svg class="i" aria-hidden="true"><use href="#i-lapis"/></svg></button>
+        <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir"><svg class="i" aria-hidden="true"><use href="#i-lixeira"/></svg></button>
       </div>
     </div>
   `).join('');
@@ -2668,8 +2743,8 @@ function renderHistorico(){
       <td data-label="Valor" class="valor">${brl(d.valor)}</td>
       <td data-label="GPS">${d.lat ? `<a href="https://www.google.com/maps?q=${d.lat},${d.lon}" target="_blank" rel="noopener" style="color:var(--azul-medio);text-decoration:none;font-size:16px">📍</a>` : '<span style="color:var(--cinza);opacity:.5">—</span>'}</td>
       <td data-label="Ações"><div class="acoes">
-        <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar">✏️</button>
-        <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir">🗑️</button>
+        <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar"><svg class="i" aria-hidden="true"><use href="#i-lapis"/></svg></button>
+        <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir"><svg class="i" aria-hidden="true"><use href="#i-lixeira"/></svg></button>
       </div></td>
     </tr>
   `).join('');
@@ -2707,7 +2782,7 @@ function renderParceladas(){
   const el = $('#lista-compras-prazo');
 
   if(!lista.length){
-    el.innerHTML = '<div class="vazio"><span class="ico">💳</span>Nenhuma compra parcelada registrada.</div>';
+    el.innerHTML = '<div class="vazio">Nenhuma compra parcelada registrada.</div>';
   }else{
     el.innerHTML = lista.map(g=>{
       const restante = g.total - g.itens.filter(jaLancada).reduce((s,d)=>s+d.valor,0);
@@ -2730,7 +2805,7 @@ function renderParceladas(){
 
   const el2 = $('#proximas-parcelas');
   if(!proximas.length){
-    el2.innerHTML = '<div class="vazio"><span class="ico">✅</span>Nenhuma próxima parcela.</div>';
+    el2.innerHTML = '<div class="vazio">Nenhuma próxima parcela.</div>';
   }else{
     el2.innerHTML = proximas.map(d=>`
       <div class="parcela-linha">
@@ -2823,14 +2898,14 @@ function abrirEdicao(id){
       </div>
 
       <div class="gps-box ${d.lat?'ok':''}" id="e-gps-box">
-        <span class="ico">📍</span>
+        <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-local"/></svg></span>
         <div class="txt" id="e-gps-txt">
           <strong>Localização GPS</strong>
           ${d.lat ? (d.endereco || (d.lat.toFixed(6)+', '+d.lon.toFixed(6))) : 'Sem localização registrada'}
         </div>
       </div>
 
-      <button class="btn btn-sec" id="e-gps" style="margin-bottom:14px">🎯 CAPTURAR LOCALIZAÇÃO</button>
+      <button class="btn btn-sec" id="e-gps" style="margin-bottom:14px">CAPTURAR LOCALIZAÇÃO</button>
       ${d.lat ? '<button class="btn btn-sec" id="e-gps-limpar" style="margin-bottom:14px">Remover localização</button>' : ''}
 
       <div style="font-size:11px;color:var(--cinza);margin-bottom:14px">
@@ -3048,7 +3123,7 @@ function renderEstabelecimentos(){
 
   const ranking = $('#ranking');
   if(!grupos.length){
-    ranking.innerHTML = '<div class="vazio"><span class="ico">🏪</span>Nenhum estabelecimento registrado.</div>';
+    ranking.innerHTML = '<div class="vazio">Nenhum estabelecimento registrado.</div>';
   }else{
     ranking.innerHTML = grupos.slice(0,10).map((g,i)=>`
       <div class="estab-item" data-nome="${esc(g.nome)}">
@@ -3066,7 +3141,7 @@ function renderEstabelecimentos(){
 
   const lista = $('#lista-estab-full');
   if(!grupos.length){
-    lista.innerHTML = '<div class="vazio"><span class="ico">🏪</span>Nenhum estabelecimento registrado.</div>';
+    lista.innerHTML = '<div class="vazio">Nenhum estabelecimento registrado.</div>';
   }else{
     lista.innerHTML = grupos.map(g=>`
       <div class="estab-item" data-nome="${esc(g.nome)}">
@@ -3123,8 +3198,8 @@ function verEstabelecimento(nome){
             ${d.endereco?`<div class="meta" style="font-size:11px">📍 ${esc(d.endereco)}</div>`:''}
           </div>
           <div class="acoes">
-            <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar">✏️</button>
-            <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir">🗑️</button>
+            <button class="ico-btn" data-acao="editar" data-id="${esc(d.id)}" title="Editar"><svg class="i" aria-hidden="true"><use href="#i-lapis"/></svg></button>
+            <button class="ico-btn" data-acao="excluir" data-id="${esc(d.id)}" title="Excluir"><svg class="i" aria-hidden="true"><use href="#i-lixeira"/></svg></button>
           </div>
         </div>
       `).join('')}
@@ -3138,7 +3213,7 @@ function verEstabelecimento(nome){
 function initMapa(){
   if(mapa) return true;
   if(typeof L === 'undefined'){
-    $('#mapa').innerHTML = '<div class="vazio"><span class="ico">🗺️</span>Não foi possível carregar o mapa. Verifique a conexão e abra o app novamente.</div>';
+    $('#mapa').innerHTML = '<div class="vazio">Não foi possível carregar o mapa. Verifique a conexão e abra o app novamente.</div>';
     return false;
   }
   mapa = L.map('mapa').setView([-15.78,-47.93], 4);
@@ -3412,7 +3487,7 @@ function renderAuditoria(){
   const el = $('#lista-auditoria');
 
   if(!lista.length){
-    el.innerHTML = '<div class="vazio"><span class="ico">🔍</span>Nenhuma operação registrada.</div>';
+    el.innerHTML = '<div class="vazio">Nenhuma operação registrada.</div>';
     return;
   }
 
@@ -3768,8 +3843,8 @@ function abrirCategorias(){
             </span>
             <span style="display:flex;align-items:center;gap:6px">
               <span class="qtd">${n} uso${n===1?'':'s'}</span>
-              ${!padrao ? `<button class="ico-btn" type="button" data-cat-renomear="${esc(c)}" title="Renomear">✏️</button>` : ''}
-              ${!padrao && !n ? `<button class="ico-btn" type="button" data-cat-remover="${esc(c)}" title="Remover">🗑️</button>` : ''}
+              ${!padrao ? `<button class="ico-btn" type="button" data-cat-renomear="${esc(c)}" title="Renomear"><svg class="i" aria-hidden="true"><use href="#i-lapis"/></svg></button>` : ''}
+              ${!padrao && !n ? `<button class="ico-btn" type="button" data-cat-remover="${esc(c)}" title="Remover"><svg class="i" aria-hidden="true"><use href="#i-lixeira"/></svg></button>` : ''}
             </span>
           </div>`;
         }).join('')}
@@ -3911,7 +3986,7 @@ function previaTema(t){
 }
 
 function previaAuto(){
-  const c = TEMAS.find(t=>t.id==='oceano'), n = TEMAS.find(t=>t.id==='meia-noite');
+  const c = TEMAS.find(t=>t.id==='moderna'), n = TEMAS.find(t=>t.id==='meia-noite');
   return `<div class="tema-prev">
     <div class="tp-head" style="background:linear-gradient(90deg,${c.grad[0]} 50%,${n.grad[0]} 50%)"></div>
     <div class="tp-body" style="background:linear-gradient(90deg,${c.fundo} 50%,${n.fundo} 50%)">
