@@ -43,7 +43,7 @@ header{background:var(--grad);color:#fff;padding:calc(14px + env(safe-area-inset
 header .top{display:flex;justify-content:space-between;align-items:center;max-width:1100px;margin:0 auto}
 header h1{font-size:16px;font-weight:600;letter-spacing:.3px}
 .badge{background:rgba(255,255,255,.18);padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600}
-main{max-width:1100px;margin:0 auto;padding:16px}
+main{max-width:1100px;margin:0 auto;padding:16px;min-height:calc(100vh - 160px)}
 .card{background:var(--card);border-radius:14px;padding:16px;box-shadow:var(--sombra);margin-bottom:14px}
 .card h2{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;
   color:var(--azul);margin-bottom:14px}
@@ -206,6 +206,10 @@ nav button:focus-visible,.menu-mais button:focus-visible{outline:2px solid var(-
 .teclado{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:9px}
 .teclado button{min-height:48px;border:0;border-radius:11px;background:var(--azul-claro);color:var(--texto);font:inherit;font-size:22px;font-weight:600;cursor:pointer;user-select:none;-webkit-user-select:none}
 .teclado button:active{background:var(--borda-marca)}
+/* ===== TROCAR DE TELA DESLIZANDO O DEDO ===== */
+main{position:relative;touch-action:pan-y pinch-zoom}
+main > section.vizinha{position:absolute;left:16px;right:16px}
+@media(max-width:380px){main > section.vizinha{left:12px;right:12px}}
 .local-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .cf-topo{display:flex;gap:14px;align-items:center;margin-bottom:14px}
 .cf-foto{width:72px;height:96px;object-fit:cover;border-radius:10px;background:var(--azul-claro);flex:none}
@@ -2406,7 +2410,7 @@ async function passarComprovanteParaFormulario(lancar){
 }
 
 /* ==================== NAVEGAÇÃO ==================== */
-function navegarPara(view){
+function navegarPara(view, semAnimar){
   const alvo = $('#view-'+view);
   if(!alvo) return;
   $$('main section').forEach(sec=>sec.classList.add('oculto'));
@@ -2421,7 +2425,7 @@ function navegarPara(view){
   $('#menu-mais').querySelectorAll('button[data-view]').forEach(b=>b.classList.toggle('ativo',b.dataset.view===view));
   fecharMenuMais();
 
-  window.scrollTo({top:0,behavior:'smooth'});
+  window.scrollTo({top:0,behavior:semAnimar ? 'auto' : 'smooth'});
   if(view === 'mapa') setTimeout(()=>{ if(initMapa()){ mapa.invalidateSize(); renderMapa(); } },150);
   if(view === 'relatorios') setTimeout(renderRelatorios,50);
   if(view === 'auditoria') renderAuditoria();
@@ -2444,6 +2448,110 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('#menu-mais') && !e.target.closest('#btn-menu-mais')) fecharMenuMais();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape') fecharMenuMais();});
+
+/* ==================== TROCAR DE TELA DESLIZANDO O DEDO ==================== */
+/* Para a esquerda vai à próxima tela, para a direita volta. A tela acompanha o dedo
+   e a vizinha entra ao lado; soltando antes de 1/4 da largura, tudo volta ao lugar. */
+(function deslizarEntreTelas(){
+  const TELAS = ['painel','historico','parceladas','estab','mapa','relatorios','auditoria'];
+  const main = $('main');
+  const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let g = null, ocupado = false, bloquearCliqueAte = 0;
+
+  /* lugares onde arrastar para o lado já serve para outra coisa */
+  function gestoDeOutro(el){
+    if(el.closest('#mapa, input[type="range"]')) return true;
+    const campo = document.activeElement;
+    if(campo && campo.matches('textarea, input:not([inputmode="none"]):not([type="date"]):not([type="time"])') && main.contains(campo)) return true;
+    for(let n = el; n && n !== main; n = n.parentElement){
+      if(n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+    }
+    return false;
+  }
+  const secao = v => $('#view-'+v);
+  function limparVizinha(){
+    if(!g || !g.viz) return;
+    g.viz.classList.remove('vizinha');
+    g.viz.classList.add('oculto');
+    g.viz.style.cssText = '';
+    g.viz = null;
+  }
+  function mover(dx){
+    const lado = dx < 0 ? 1 : -1;
+    if(lado !== g.lado){
+      limparVizinha();
+      g.lado = lado;
+      g.destino = TELAS[g.indice + lado] || null;
+      if(g.destino){
+        g.viz = secao(g.destino);
+        g.viz.classList.remove('oculto');
+        g.viz.classList.add('vizinha');
+        /* a vizinha aparece pelo começo, mesmo com a tela atual rolada */
+        g.viz.style.top = (window.scrollY + parseFloat(getComputedStyle(main).paddingTop))+'px';
+      }
+    }
+    g.dx = g.destino ? dx : dx * .25; /* na primeira e na última, só cede um pouco */
+    posicionar(g.dx);
+  }
+  function posicionar(x){
+    g.atual.style.transform = 'translateX('+x+'px)';
+    if(g.viz) g.viz.style.transform = 'translateX('+(x + g.lado * g.largura)+'px)';
+  }
+  function terminar(trocar){
+    const fim = ()=>{
+      const { atual, destino } = g;
+      limparVizinha();
+      atual.style.cssText = '';
+      g = null; ocupado = false;
+      if(trocar) navegarPara(destino, true);
+    };
+    if(semMovimento.matches){ fim(); return; }
+    ocupado = true;
+    [g.atual, g.viz].forEach(s=>{ if(s) s.style.transition = 'transform .2s ease-out'; });
+    posicionar(trocar ? -g.lado * g.largura : 0);
+    setTimeout(fim, 210);
+  }
+
+  main.addEventListener('touchstart', e=>{
+    if(ocupado) return;
+    if(e.touches.length > 1){ if(g && g.travado) terminar(false); else g = null; return; }
+    const t = e.touches[0], largura = document.documentElement.clientWidth;
+    /* a borda da tela é do gesto "voltar" do próprio celular */
+    if(t.clientX < 20 || t.clientX > largura - 20 || gestoDeOutro(e.target)) return;
+    const indice = TELAS.findIndex(v=>!secao(v).classList.contains('oculto'));
+    if(indice < 0) return;
+    g = { x:t.clientX, y:t.clientY, quando:e.timeStamp, indice, atual:secao(TELAS[indice]),
+      largura, lado:0, destino:null, viz:null, dx:0, travado:false };
+  }, { passive:true });
+
+  main.addEventListener('touchmove', e=>{
+    if(!g || ocupado) return;
+    const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
+    if(!g.travado){
+      if(Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+      if(Math.abs(dx) < Math.abs(dy) * 1.4){ g = null; return; } /* está rolando a tela */
+      g.travado = true;
+      fecharMenuMais();
+    }
+    if(e.cancelable) e.preventDefault();
+    mover(dx);
+  }, { passive:false });
+
+  main.addEventListener('touchend', e=>{
+    if(!g || ocupado) return;
+    if(!g.travado){ g = null; return; }
+    bloquearCliqueAte = Date.now() + 350; /* deslizar por cima de um botão não o aciona */
+    const rapido = Math.abs(g.dx) > 40 && Math.abs(g.dx) / (e.timeStamp - g.quando) > .5;
+    terminar(!!g.destino && (Math.abs(g.dx) > g.largura / 4 || rapido));
+  });
+  main.addEventListener('touchcancel', ()=>{
+    if(!g || ocupado) return;
+    if(g.travado) terminar(false); else g = null;
+  });
+  main.addEventListener('click', e=>{
+    if(Date.now() < bloquearCliqueAte){ e.preventDefault(); e.stopPropagation(); }
+  }, true);
+})();
 
 /* ==================== PAINEL ==================== */
 function renderPainel(){
