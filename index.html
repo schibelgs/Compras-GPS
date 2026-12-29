@@ -176,7 +176,36 @@ nav button:focus-visible,.menu-mais button:focus-visible{outline:2px solid var(-
 @media(min-width:600px){.modal-conteudo{border-radius:18px}}
 .modal-conteudo h3{font-size:16px;margin-bottom:16px;color:var(--azul)}
 .modal-conteudo h3.perigo{color:var(--erro)}
-.btn-foto{margin-bottom:16px}
+/* ===== PAINEL: LANÇAMENTO COM TECLADO ===== */
+.totais{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;padding:0 2px 10px;font-size:14px;color:var(--cinza);max-width:560px;margin:0 auto}
+.totais strong{color:var(--azul)}
+.lancar{max-width:560px;margin-left:auto;margin-right:auto;padding:12px}
+.lancar-loja{display:flex;gap:8px;margin-bottom:8px}
+.lancar .lancar-estab{flex:1;min-width:0;margin:0;border:1.5px solid var(--borda);border-radius:11px;padding:5px 11px;text-transform:none;letter-spacing:0;font-weight:400}
+.lancar-estab:focus-within{border-color:var(--azul-medio);box-shadow:0 0 0 3px var(--foco)}
+.lancar-estab input{border:0;padding:0;border-radius:0;font-weight:700;background:none}
+.lancar-estab input:focus{box-shadow:none}
+.lancar-foto{flex:none;min-width:62px;border:1.5px solid var(--borda-marca);background:var(--azul-claro);color:var(--azul);border-radius:11px;font:inherit;font-size:13px;font-weight:700;line-height:1.3;cursor:pointer}
+.lancar-foto span{display:block}
+.visor{position:relative;color:var(--azul);font-weight:800;font-size:24px;padding:2px 0 6px}
+.visor > span{position:absolute;left:6px;top:14px}
+.visor input{border:0;padding:0 34px;text-align:center;background:none;color:inherit;font-size:40px;font-weight:800;line-height:1.2;letter-spacing:-1px;caret-color:transparent}
+.visor input:focus{box-shadow:none}
+.visor input::placeholder{color:var(--cinza);opacity:.7}
+.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.lancar-tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:9px}
+.lancar-tres > *{position:relative;min-height:44px;padding:2px 5px;border:1.5px solid var(--borda);border-radius:11px;background:var(--card);color:var(--texto);
+  font-family:inherit;font-size:14px;font-weight:600;line-height:1.1;text-align:center;text-align-last:center;cursor:pointer}
+#cat-rapidas > *{border-color:var(--borda-marca);color:var(--azul);font-size:11px;letter-spacing:-.1px;display:flex;align-items:center;justify-content:center}
+#cat-rapidas > .ativo{background:var(--prim);border-color:var(--prim);color:#fff}
+#cat-rapidas .cat-outra{margin:0;text-transform:none}
+#cat-rapidas .cat-outra select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+#cat-rapidas .cat-outra:focus-within{box-shadow:0 0 0 3px var(--foco)}
+#mais-campos.oculto + .gps-box:not(.erro){display:none}
+@media(max-width:360px){#cat-rapidas > *{font-size:10px;letter-spacing:-.4px;padding:2px}}
+.teclado{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:9px}
+.teclado button{min-height:48px;border:0;border-radius:11px;background:var(--azul-claro);color:var(--texto);font:inherit;font-size:22px;font-weight:600;cursor:pointer;user-select:none;-webkit-user-select:none}
+.teclado button:active{background:var(--borda-marca)}
 .local-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .cf-topo{display:flex;gap:14px;align-items:center;margin-bottom:14px}
 .cf-foto{width:72px;height:96px;object-fit:cover;border-radius:10px;background:var(--azul-claro);flex:none}
@@ -268,10 +297,6 @@ details.filtros-box .filtros{margin-bottom:0}
 .log-item .acao.editar{background:var(--azul-claro);color:var(--azul-medio)}
 .log-item .acao.excluir{background:var(--erro-bg);color:var(--erro)}
 .log-item .quando{font-size:11px;color:var(--cinza);margin-top:4px}
-.toggle-tipo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
-.toggle-tipo button{padding:13px 10px;border-radius:10px;border:1.5px solid var(--borda);
-  background:var(--card);font-size:14px;font-weight:600;color:var(--cinza);cursor:pointer;font-family:inherit}
-.toggle-tipo button.ativo{background:var(--grad);color:#fff;border-color:var(--prim)}
 .resumo-parcela{background:var(--azul-claro);border-radius:10px;padding:13px 15px;
   font-size:13px;color:var(--azul);line-height:1.6;margin-bottom:14px}
 .resumo-parcela strong{font-size:15px}
@@ -525,82 +550,65 @@ aplicarTema();
 <main>
 
 <section id="view-painel">
-  <div class="kpis">
-    <div class="kpi"><div class="lbl">Total hoje</div><div class="val" id="kpi-total">R$ 0,00</div></div>
-    <div class="kpi"><div class="lbl">Ticket médio hoje</div><div class="val" id="kpi-ticket">R$ 0,00</div></div>
-    <div class="kpi"><div class="lbl">Mês (à vista + parcelas)</div><div class="val" id="kpi-mes">R$ 0,00</div></div>
+  <div class="totais">
+    <span>Hoje <strong id="kpi-total">R$ 0,00</strong></span>
+    <span title="À vista + parcelas do mês">Mês <strong id="kpi-mes">R$ 0,00</strong></span>
   </div>
 
-  <div class="card">
-    <h2>Registrar nova compra</h2>
-
-    <button class="btn btn-sec btn-foto" id="btn-foto" type="button">📷 LER COMPROVANTE POR FOTO</button>
+  <div class="card lancar">
+    <div class="lancar-loja">
+      <label class="lancar-estab" for="estabelecimento"><span id="rotulo-loja">Loja</span>
+        <input type="text" id="estabelecimento" placeholder="Nome da loja" autocomplete="off" autocapitalize="characters" list="lista-estab">
+      </label>
+      <datalist id="lista-estab"></datalist>
+      <button class="lancar-foto" id="btn-foto" type="button" aria-label="Ler comprovante por foto"><span aria-hidden="true">📷</span>Foto</button>
+    </div>
     <input type="file" id="file-foto" accept="image/*" capture="environment" class="oculto">
     <div class="aviso oculto" id="sugestao-local"></div>
+    <!-- CNPJ não aparece no formulário: é preenchido só pela leitura da foto -->
+    <input type="hidden" id="cnpj">
 
-    <div class="toggle-tipo">
-      <button id="mod-avista" class="ativo">À vista</button>
-      <button id="mod-prazo">A prazo</button>
+    <!-- inputmode="none": no celular usa o teclado da própria tela; no computador dá para digitar -->
+    <div class="visor">
+      <label for="valor" id="lbl-valor" class="so-leitor">Valor da compra *</label>
+      <span aria-hidden="true">R$</span><input type="text" id="valor" inputmode="none" placeholder="0,00" autocomplete="off">
     </div>
 
-    <div class="field">
-      <label for="valor" id="lbl-valor">Valor da compra *</label>
-      <input type="text" id="valor" inputmode="numeric" placeholder="R$ 0,00" autocomplete="off">
+    <div class="lancar-tres" id="cat-rapidas" role="group" aria-label="Categoria">
+      <label class="cat-outra">OUTRA ▾<select id="categoria" aria-label="Todas as categorias"></select></label>
     </div>
+
+    <div class="lancar-tres">
+      <select id="num-parcelas" aria-label="Forma de pagamento"><option value="1" selected>À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option><option value="15">15x</option><option value="18">18x</option><option value="24">24x</option><option value="36">36x</option><option value="48">48x</option></select>
+      <button type="button" id="btn-tipo" aria-label="Tipo de despesa: Pessoal. Toque para trocar">Pessoal</button>
+      <button type="button" id="btn-mais-campos" aria-expanded="false" aria-controls="mais-campos">Hoje</button>
+    </div>
+    <select id="tipo" class="oculto" aria-hidden="true" tabindex="-1">
+      <option value="Pessoal">Pessoal</option>
+      <option value="Profissional">Profissional</option>
+    </select>
 
     <div id="bloco-parcelas" class="oculto">
-      <div class="field">
-        <label for="num-parcelas">Nº de parcelas *</label>
-        <select id="num-parcelas">
-          <option value="2">2x</option><option value="3">3x</option><option value="4">4x</option>
-          <option value="5">5x</option><option value="6">6x</option><option value="7">7x</option>
-          <option value="8">8x</option><option value="9">9x</option><option value="10" selected>10x</option>
-          <option value="11">11x</option><option value="12">12x</option><option value="15">15x</option>
-          <option value="18">18x</option><option value="24">24x</option><option value="36">36x</option>
-          <option value="48">48x</option>
-        </select>
-      </div>
-
       <div class="field">
         <label for="primeira-parcela">Data da 1ª parcela</label>
         <input type="date" id="primeira-parcela">
       </div>
-
       <div class="resumo-parcela" id="resumo-parcela"></div>
     </div>
 
-    <div class="row row-fixa">
-      <div class="field"><label for="data-compra">Data da compra *</label><input type="date" id="data-compra"></div>
-      <div class="field" id="campo-hora-compra"><label for="hora-compra">Horário *</label><input type="time" id="hora-compra"></div>
+    <div id="mais-campos" class="oculto">
+      <div class="row row-fixa">
+        <div class="field"><label for="data-compra">Data da compra *</label><input type="date" id="data-compra"></div>
+        <div class="field" id="campo-hora-compra"><label for="hora-compra">Horário *</label><input type="time" id="hora-compra"></div>
+      </div>
+      <div class="field">
+        <label for="obs">Observações (opcional)</label>
+        <textarea id="obs" autocapitalize="characters" placeholder="Ex: almoço com cliente, nota fiscal 1234..."></textarea>
+      </div>
+      <button class="btn btn-sec" id="btn-gps" type="button" style="margin-bottom:10px">🎯 CAPTURAR LOCALIZAÇÃO</button>
     </div>
 
-    <div class="field">
-      <label for="categoria">Categoria *</label>
-      <select id="categoria"></select>
-    </div>
-
-    <div class="field">
-      <label for="estabelecimento">Estabelecimento *</label>
-      <input type="text" id="estabelecimento" placeholder="Ex: Posto Shell, Restaurante..." autocomplete="off" autocapitalize="characters" list="lista-estab">
-      <datalist id="lista-estab"></datalist>
-    </div>
-
-    <!-- CNPJ não aparece no formulário: é preenchido só pela leitura da foto -->
-    <input type="hidden" id="cnpj">
-
-    <div class="field">
-      <label for="tipo">Tipo de despesa *</label>
-      <select id="tipo">
-        <option value="Pessoal">Pessoal</option>
-        <option value="Profissional">Profissional</option>
-      </select>
-    </div>
-
-    <div class="field">
-      <label for="obs">Observações (opcional)</label>
-      <textarea id="obs" autocapitalize="characters" placeholder="Ex: almoço com cliente, nota fiscal 1234..."></textarea>
-    </div>
-
+    <!-- com os detalhes fechados, a caixa do GPS só aparece se der erro -->
     <div class="gps-box" id="gps-box">
       <span class="ico">📍</span>
       <div class="txt" id="gps-txt">
@@ -609,8 +617,10 @@ aplicarTema();
       </div>
     </div>
 
-    <button class="btn btn-sec" id="btn-gps" style="margin-bottom:14px">🎯 CAPTURAR LOCALIZAÇÃO</button>
-    <button class="btn btn-primario" id="btn-registrar">REGISTRAR COMPRA</button>
+    <div class="teclado" id="teclado">
+      <button type="button" data-tecla="1">1</button><button type="button" data-tecla="2">2</button><button type="button" data-tecla="3">3</button><button type="button" data-tecla="4">4</button><button type="button" data-tecla="5">5</button><button type="button" data-tecla="6">6</button><button type="button" data-tecla="7">7</button><button type="button" data-tecla="8">8</button><button type="button" data-tecla="9">9</button><button type="button" data-tecla="00">00</button><button type="button" data-tecla="0">0</button><button type="button" data-tecla="apagar" aria-label="Apagar">⌫</button>
+    </div>
+    <button class="btn btn-primario" id="btn-registrar" type="button">LANÇAR</button>
   </div>
 
   <div class="card">
@@ -1045,7 +1055,7 @@ function parseValor(str){
 (function ajusteMobile(){
   const nav = $('#nav-principal');
   const ehMobile = () => window.matchMedia('(max-width: 768px)').matches;
-  const seletorCampo = 'input, select, textarea';
+  const seletorCampo = 'input:not([inputmode="none"]), select, textarea'; /* o valor usa o teclado da tela */
   let focoAtual = null;
   let temporizadorFoco = null;
 
@@ -1092,8 +1102,7 @@ function parseValor(str){
 })();
 
 /* ==================== MODO À VISTA / A PRAZO ==================== */
-$('#mod-avista').addEventListener('click', ()=>setModoCompra('avista'));
-$('#mod-prazo').addEventListener('click', ()=>setModoCompra('prazo'));
+$('#num-parcelas').addEventListener('change', ()=>setModoCompra(Number($('#num-parcelas').value) > 1 ? 'prazo' : 'avista'));
 
 /* Se o app ficou aberto de um dia para o outro, atualiza data/hora sugeridas
    ao voltar para ele, desde que o formulário ainda esteja vazio. */
@@ -1101,15 +1110,15 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState !== 'visible' || $('#valor').value) return;
   $('#data-compra').value = hojeISO();
   $('#hora-compra').value = horaAgora();
+  atualizarBotoesLancar();
 });
 
 function setModoCompra(modo){
   modoCompra = modo;
-  $('#mod-avista').classList.toggle('ativo', modo === 'avista');
-  $('#mod-prazo').classList.toggle('ativo', modo === 'prazo');
+  if(modo === 'avista') $('#num-parcelas').value = '1';
   $('#bloco-parcelas').classList.toggle('oculto', modo !== 'prazo');
   $('#lbl-valor').textContent = modo === 'prazo' ? 'Valor total da compra *' : 'Valor da compra *';
-  $('#btn-registrar').textContent = modo === 'prazo' ? 'REGISTRAR COMPRA PARCELADA' : 'REGISTRAR COMPRA';
+  $('#btn-registrar').textContent = modo === 'prazo' ? 'LANÇAR EM '+$('#num-parcelas').value+'X' : 'LANÇAR';
   if(!$('#data-compra').value) $('#data-compra').value = hojeISO();
   if(!$('#hora-compra').value) $('#hora-compra').value = horaAgora();
 
@@ -1117,11 +1126,10 @@ function setModoCompra(modo){
     $('#primeira-parcela').value = hojeISO();
   }
   atualizarResumoParcela();
+  atualizarBotoesLancar();
 }
 
-['num-parcelas','primeira-parcela'].forEach(id=>{
-  document.getElementById(id).addEventListener('change', atualizarResumoParcela);
-});
+$('#primeira-parcela').addEventListener('change', atualizarResumoParcela);
 $('#valor').addEventListener('input', atualizarResumoParcela);
 
 function calcularParcelas(valorTotal, n){
@@ -1153,6 +1161,93 @@ function atualizarResumoParcela(){
   resumo.innerHTML = `<strong>${n}x de ${brl(primeira)}</strong>` +
     (primeira !== ultima ? ` (última ${brl(ultima)})` : '') +
     `<br>Total: ${brl(total)} · Serão criadas ${n} parcelas, mantendo o dia do vencimento nos meses seguintes.`;
+}
+
+/* ==================== TELA DE LANÇAMENTO (TECLADO) ==================== */
+/* Os botões são só uma forma mais rápida de preencher os campos #valor, #categoria
+   e #tipo: quem grava continua lendo esses campos. */
+$('#teclado').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-tecla]');
+  if(!b) return;
+  const el = $('#valor'), k = b.dataset.tecla;
+  let dig = el.value.replace(/\D/g,'').replace(/^0+/,'');
+  dig = k === 'apagar' ? dig.slice(0,-1) : (dig+k).replace(/^0+/,'');
+  if(dig.length > 9) return; /* até 9.999.999,99 */
+  el.value = dig;
+  el.dispatchEvent(new Event('input'));
+});
+
+$('#btn-tipo').addEventListener('click', ()=>{
+  $('#tipo').value = $('#tipo').value === 'Pessoal' ? 'Profissional' : 'Pessoal';
+  atualizarBotoesLancar();
+});
+
+function mostrarMaisCampos(abrir){
+  $('#mais-campos').classList.toggle('oculto', !abrir);
+  $('#btn-mais-campos').setAttribute('aria-expanded', String(abrir));
+  atualizarBotoesLancar();
+}
+$('#btn-mais-campos').addEventListener('click', ()=>mostrarMaisCampos($('#mais-campos').classList.contains('oculto')));
+['#data-compra','#hora-compra'].forEach(s=>$(s).addEventListener('change', atualizarBotoesLancar));
+
+/* o select com todas as categorias fica dentro do botão OUTRA */
+let categoriaManual = false;
+let rapidasNaTela = null;
+function escolherCategoria(cat, manual){
+  $('#categoria').value = cat;
+  categoriaManual = !!manual && !!cat;
+  atualizarBotoesLancar();
+}
+$('#cat-rapidas').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-cat]');
+  if(b) escolherCategoria(b.dataset.cat, true);
+});
+
+function rotuloCategoria(c){
+  return ({ 'ALIMENTAÇÃO (RESTAURANTE)':'RESTAURANTE', 'TRANSPORTE (UBER, TÁXI, ÔNIBUS)':'TRANSPORTE' })[c] || c;
+}
+
+function atualizarBotoesLancar(){
+  const sel = $('#categoria');
+  const cat = sel ? sel.value : '';
+  let rapidas = categoriasRapidas('', 5);
+  if(cat && !rapidas.includes(cat)) rapidas = categoriasRapidas(cat, 5);
+  const chave = JSON.stringify(rapidas);
+  const box = $('#cat-rapidas');
+  if(chave !== rapidasNaTela){
+    rapidasNaTela = chave;
+    box.querySelectorAll('button').forEach(b=>b.remove());
+    box.insertAdjacentHTML('afterbegin', rapidas.map(c=>
+      `<button type="button" data-cat="${esc(c)}">${esc(rotuloCategoria(c))}</button>`).join(''));
+  }
+  box.querySelectorAll('button').forEach(b=>{
+    const ativo = b.dataset.cat === cat;
+    b.classList.toggle('ativo', ativo);
+    b.setAttribute('aria-pressed', String(ativo));
+  });
+
+  const tipo = tipoSeguro($('#tipo').value);
+  $('#btn-tipo').textContent = tipo;
+  $('#btn-tipo').setAttribute('aria-label', 'Tipo de despesa: '+tipo+'. Toque para trocar');
+
+  const data = $('#data-compra').value || hojeISO(), hora = $('#hora-compra').value || horaAgora();
+  $('#btn-mais-campos').textContent = (data === hojeISO() ? 'Hoje' : dataBR(data).slice(0,5))+' '+hora+
+    ($('#mais-campos').classList.contains('oculto') ? ' ▾' : ' ▴');
+
+  $('#rotulo-loja').textContent = preenchidoPeloLocal && $('#estabelecimento').value &&
+    $('#estabelecimento').value === preenchidoPeloLocal.estabelecimento ? '📍 Você está em' : 'Loja';
+}
+
+/* loja digitada: usa a categoria e o tipo da última compra nela; se for nova, tenta pelo nome */
+function sugerirPelaLojaDigitada(){
+  const nome = $('#estabelecimento').value.trim().toLocaleUpperCase('pt-BR');
+  let ult = null;
+  if(nome) despesas.forEach(d=>{
+    if(d.estabelecimento === nome && (!ult || (d.criadoEm||'') > (ult.criadoEm||''))) ult = d;
+  });
+  if(ult) $('#tipo').value = tipoSeguro(ult.tipo);
+  if(!categoriaManual) $('#categoria').value = ult && categorias.includes(ult.categoria) ? ult.categoria : sugerirCategoria(nome);
+  atualizarBotoesLancar();
 }
 
 /* ==================== GPS ==================== */
@@ -1308,34 +1403,48 @@ function limparSugestaoLocal(){
   preenchidoPeloLocal = null;
   const box = $('#sugestao-local');
   if(box){ box.classList.add('oculto'); box.innerHTML = ''; }
+  atualizarBotoesLancar();
 }
-function aplicarLugarNoFormulario(l){
+/* mudou de lugar: a loja que o app tinha preenchido no ponto anterior não vale mais */
+function retirarLojaDoLocalAnterior(){
+  if(!preenchidoPeloLocal || $('#estabelecimento').value !== preenchidoPeloLocal.estabelecimento) return;
+  $('#estabelecimento').value = '';
+  $('#cnpj').value = '';
+  if(!categoriaManual) $('#categoria').value = '';
+}
+function aplicarLugarNoFormulario(l, escolhido){
   const estab = $('#estabelecimento');
   /* só preenche o que está vazio ou o que o próprio app preencheu antes */
   const livre = el => !el.value.trim() || (preenchidoPeloLocal && el.value === preenchidoPeloLocal[el.id]);
-  if(livre(estab)) estab.value = l.estab;
-  if(l.cat && (livre($('#categoria')) || !preenchidoPeloLocal)) $('#categoria').value = l.cat;
+  if(escolhido || livre(estab)) estab.value = l.estab;
+  if(estab.value !== l.estab) return; /* você já digitou outra loja: a do local não interfere */
+  if(l.cat && (escolhido || !categoriaManual)) $('#categoria').value = l.cat;
   $('#tipo').value = l.tipo;
   $('#cnpj').value = formatarCnpj(l.cnpj && cnpjValido(l.cnpj) ? l.cnpj : '');
   preenchidoPeloLocal = { estabelecimento: estab.value, categoria: $('#categoria').value };
+  atualizarBotoesLancar();
 }
 function sugerirPeloLocal(pos){
   const box = $('#sugestao-local');
   if(!box || $('#modal-comprovante') ) return;
   const lista = lugaresConhecidos(pos);
-  if(!lista.length){ limparSugestaoLocal(); return; }
   const certo = lugarProvavel(pos);
+  if(!certo){ retirarLojaDoLocalAnterior(); limparSugestaoLocal(); }
+  if(!lista.length) return;
   if(certo){
     aplicarLugarNoFormulario(certo);
-    box.innerHTML = '📍 Você está em <strong>'+esc(certo.estab)+'</strong>'+(certo.cat ? ' · '+esc(certo.cat) : '')+
-      ' ('+certo.qtd+' compra'+(certo.qtd>1?'s':'')+' aqui). Já preenchi: é só digitar o valor.';
+    /* o campo da loja já mostra "Você está em": o aviso não precisa ocupar a tela */
+    box.classList.add('oculto');
+    box.innerHTML = '';
+    return;
   }else{
     box.innerHTML = '📍 Perto de lojas onde você já comprou. Toque na certa:<div class="local-chips">'+
       lista.slice(0,4).map((l,i)=>'<button type="button" class="cf-chip" data-i="'+i+'">'+esc(l.estab)+'</button>').join('')+'</div>';
     box.querySelectorAll('button[data-i]').forEach(b=>b.addEventListener('click', ()=>{
       const l = lista[Number(b.dataset.i)];
-      aplicarLugarNoFormulario(l);
-      box.innerHTML = '📍 <strong>'+esc(l.estab)+'</strong>'+(l.cat ? ' · '+esc(l.cat) : '')+'. É só digitar o valor.';
+      aplicarLugarNoFormulario(l, true);
+      box.classList.add('oculto');
+      box.innerHTML = '';
     }));
   }
   box.classList.remove('oculto');
@@ -1359,7 +1468,9 @@ document.addEventListener('visibilitychange', ()=>{
 /* digitou outra loja por cima da sugestão: o CNPJ do lugar não vale mais */
 $('#estabelecimento').addEventListener('input', ()=>{
   if(preenchidoPeloLocal && $('#estabelecimento').value !== preenchidoPeloLocal.estabelecimento) $('#cnpj').value = '';
+  sugerirPelaLojaDigitada();
 });
+$('#categoria').addEventListener('change', ()=>escolherCategoria($('#categoria').value, true));
 
 /* ==================== AUDITORIA ==================== */
 async function registrarAuditoria(acao, idDespesa, detalhe, antes, depois){
@@ -1399,10 +1510,10 @@ async function registrarCompraInterno(){
   const cnpj = $('#cnpj').value.replace(/\D/g,'');
 
   if(!valor || valor <= 0){ toast('Informe o valor da compra','erro'); $('#valor').focus(); return; }
-  if(!categoria){ toast('Selecione uma categoria','erro'); $('#categoria').focus(); return; }
+  if(!categoria){ toast('Toque numa categoria','erro'); return; }
   if(!estabelecimento){ toast('Informe o estabelecimento','erro'); $('#estabelecimento').focus(); return; }
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(dataCompra)){ toast('Informe a data da compra','erro'); $('#data-compra').focus(); return; }
-  if(dataFutura(dataCompra)){ toast('A data da compra está no futuro ('+dataBR(dataCompra)+'). Corrija.','erro'); $('#data-compra').focus(); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dataCompra)){ mostrarMaisCampos(true); toast('Informe a data da compra','erro'); $('#data-compra').focus(); return; }
+  if(dataFutura(dataCompra)){ mostrarMaisCampos(true); toast('A data da compra está no futuro ('+dataBR(dataCompra)+'). Corrija.','erro'); $('#data-compra').focus(); return; }
   if(cnpj && !cnpjValido(cnpj)){ toast('CNPJ inválido: corrija ou deixe em branco','erro'); $('#cnpj').focus(); return; }
 
   /* GPS obrigatório: se ainda não foi capturado, captura agora */
@@ -1447,7 +1558,7 @@ async function registrarCompraInterno(){
       if(gps) gps.registros.push(reg.id);
       ultimoLancamentoId = reg.id;
       await registrarAuditoria('criar', reg.id, brl(valor)+' em '+estabelecimento, null, reg);
-      toast('Compra registrada: '+brl(valor),'ok');
+      toast('Lançado: '+brl(valor),'ok', { rotulo:'Desfazer', fn:()=>{ excluindoId = reg.id; confirmarExclusao(false); } });
     }else{
       const n = parseInt($('#num-parcelas').value,10);
       const primeiraData = $('#primeira-parcela').value;
@@ -1497,13 +1608,17 @@ async function registrarCompraInterno(){
     $('#obs').value = '';
     $('#data-compra').value = '';
     $('#hora-compra').value = '';
+    $('#categoria').value = '';
+    categoriaManual = false;
     gpsAtual = null;
     limparSugestaoLocal();
+    mostrarMaisCampos(false);
     $('#gps-box').className = 'gps-box';
     $('#gps-txt').innerHTML = '<strong>Localização GPS</strong>Aguardando captura da localização';
     setModoCompra('avista');
 
     renderTudo();
+    gpsAoAbrir(); /* já deixa a loja pronta para o próximo lançamento */
     if(eraPrazo){
       /* compra a prazo vai direto para a aba Parcelas */
       navegarPara('parceladas');
@@ -2082,11 +2197,11 @@ function sugerirCategoria(nome){
 }
 
 /* categorias para os botões: a sugerida + as que você mais usa */
-function categoriasRapidas(sugerida){
+function categoriasRapidas(sugerida, quantas = 6){
   const uso = {};
   despesas.forEach(d=>{ uso[d.categoria] = (uso[d.categoria]||0) + 1; });
   const porUso = categorias.filter(c=>c !== CATEGORIA_OUTRAS).sort((x,y)=>(uso[y]||0)-(uso[x]||0));
-  return categoriasOrdenadas([...new Set([sugerida, ...porUso].filter(Boolean))].slice(0, 6));
+  return categoriasOrdenadas([...new Set([sugerida, ...porUso].filter(Boolean))].slice(0, quantas));
 }
 
 /* nome, categoria e tipo: da última compra no mesmo CNPJ, senão pelo nome lido */
@@ -2138,6 +2253,7 @@ function preencherFormularioComprovante(c){
   $('#cnpj').value = formatarCnpj(c.cnpj && cnpjValido(c.cnpj) ? c.cnpj : '');
   if(c.cat) $('#categoria').value = c.cat;
   $('#tipo').value = tipoSeguro(c.tipo);
+  escolherCategoria($('#categoria').value, !!c.cat);
 }
 
 function abrirConfirmacaoComprovante(lido, previa){
@@ -2284,7 +2400,7 @@ async function passarComprovanteParaFormulario(lancar){
   if(lancar){
     await registrarCompra();
   }else{
-    toast('Dados levados para o formulário: confira e toque em Registrar','ok');
+    toast('Dados levados para o formulário: confira e toque em LANÇAR','ok');
     $('#valor').scrollIntoView({behavior:'smooth', block:'center'});
   }
 }
@@ -2336,12 +2452,11 @@ function renderPainel(){
   const avista = despesas.filter(d=>d.forma !== 'prazo');
   const doDia = avista.filter(d=>d.data === hoje);
   const total = doDia.reduce((s,d)=>s+d.valor,0);
-  const qtd = doDia.length;
 
   $('#kpi-total').textContent = brl(total);
   const mesAtualP = mesISO(new Date());
   $('#kpi-mes').textContent = brl(despesas.filter(d=>d.data.startsWith(mesAtualP)).reduce((s,d)=>s+d.valor,0));
-  $('#kpi-ticket').textContent = brl(qtd ? total/qtd : 0);
+  atualizarBotoesLancar();
 
   const ultimos = [...avista].sort((a,b)=>b.timestamp.localeCompare(a.timestamp)).slice(0,5);
   const el = $('#ultimos');
@@ -3621,7 +3736,8 @@ function categoriasOrdenadas(lista){
 
 function preencherCategorias(){
   const opts = categoriasOrdenadas().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
-  $('#categoria').innerHTML = '<option value="">Selecione uma categoria</option>'+opts;
+  $('#categoria').innerHTML = '<option value="">Escolha a categoria</option>'+opts;
+  atualizarBotoesLancar();
   $('#f-cat').innerHTML = '<option value="">Todas</option>'+opts;
   $('#m-cat').innerHTML = '<option value="">Todas</option>'+opts;
   $('#r-cat').innerHTML = '<option value="">Todas</option>'+opts;
