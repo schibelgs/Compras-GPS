@@ -231,9 +231,15 @@ select.cf-mais{appearance:none;-webkit-appearance:none;padding-right:14px;width:
 .campo-alerta{border-color:#d97706 !important;box-shadow:0 0 0 2px rgba(217,119,6,.18)}
 .dica-campo{font-size:11px;margin-top:4px;color:#b45309}
 .dica-campo.ok{color:var(--cinza)}
-.leitura-status{text-align:center;padding:18px 4px;color:var(--cinza);font-size:14px}
-.leitura-barra{height:8px;border-radius:6px;background:var(--azul-claro);overflow:hidden;margin:12px 0 18px}
-.leitura-barra>div{height:100%;width:0;background:var(--azul);transition:width .3s}
+.leitura-status{text-align:center;padding:8px 4px 16px;color:var(--cinza);font-size:14px}
+.voo{display:block;width:100%;height:190px;overflow:visible;color:var(--texto)}
+.voo text{font:800 30px Manrope,-apple-system,sans-serif;fill:currentColor}
+.voo .verde{stroke:var(--destaque-texto)}
+.voo .cheio{fill:var(--destaque-texto)}
+.voo-certo{opacity:0;transition:opacity .25s}
+.voo-aviao{transition:opacity .25s}
+.voo.pousou .voo-certo{opacity:1}
+.voo.pousou .voo-aviao{opacity:0}
 .toast{position:fixed;bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom));left:50%;
   transform:translateX(-50%) translateY(20px);
   background:var(--toast-bg);color:var(--toast-fg);padding:12px 20px;border-radius:10px;font-size:14px;
@@ -2341,6 +2347,59 @@ $('#valor').addEventListener('input', ()=>{ if(!$('#valor').value) largarLocalDa
 
 $('#file-foto').addEventListener('change', e=>lerArquivoDeFoto(e.target, false));
 $('#file-galeria').addEventListener('change', e=>lerArquivoDeFoto(e.target, true));
+/* avião que vai do comprovante até o pino, conforme a leitura avança */
+const ROTA_VOO = 'M34 146C90 20 220 10 286 120';
+const DESENHO_VOO = `
+  <svg class="voo" id="leitura-voo" viewBox="0 0 320 190" fill="none" stroke-linecap="round" stroke-linejoin="round"
+    role="progressbar" aria-label="Leitura do comprovante" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <path d="${ROTA_VOO}" stroke="var(--cinza)" stroke-opacity=".5" stroke-width="3" stroke-dasharray="1 9"/>
+    <path class="voo-rastro verde" d="${ROTA_VOO}" stroke-width="4" stroke-dasharray="0 999"/>
+    <path d="M25 163h18v24l-3-2-3 2-3-2-3 2-3-2-3 2zM30 169h8M30 174h8" stroke="currentColor" stroke-width="2"/>
+    <path class="cheio" d="M286 160c-12-15-18-23-18-32a18 18 0 0 1 36 0c0 9-6 17-18 32z"/>
+    <circle cx="286" cy="128" r="7" fill="var(--card)"/>
+    <g class="voo-aviao"><path fill="currentColor" transform="scale(1.9) translate(-11.5 -12)" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></g>
+    <text x="160" y="142" text-anchor="middle">0%</text>
+    <g class="voo-certo"><circle class="cheio" cx="286" cy="128" r="24"/><path d="M276 128.5l7 7 13-14" stroke="var(--card)" stroke-width="4"/></g>
+  </svg>`;
+function iniciarVoo(){
+  const svg = $('#leitura-voo'), rastro = svg.querySelector('.voo-rastro'), aviao = svg.querySelector('.voo-aviao'), num = svg.querySelector('text');
+  const tam = rastro.getTotalLength(), direto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let alvo = 0, pos = 0, antes = performance.now(), pouso = null;
+  const desenhar = ()=>{
+    const d = tam*pos, a = rastro.getPointAtLength(d);
+    const b = rastro.getPointAtLength(Math.max(0, d-1)), c = rastro.getPointAtLength(Math.min(tam, d+1));
+    rastro.setAttribute('stroke-dasharray', d+' 999');
+    aviao.setAttribute('transform', `translate(${a.x} ${a.y}) rotate(${Math.atan2(c.y-b.y, c.x-b.x)*180/Math.PI+90})`);
+    const pct = Math.round(pos*100);
+    num.textContent = pct+'%';
+    svg.setAttribute('aria-valuenow', pct);
+  };
+  const quadro = agora=>{
+    if(!svg.isConnected) return;
+    const dt = Math.min(.1, Math.max(0, (agora-antes)/1000));
+    antes = agora;
+    if(pouso){
+      const x = Math.min(1, Math.max(0, (agora-pouso.em)/600));
+      pos = pouso.de + (1-pouso.de)*x*x*(3-2*x);
+    } else if(direto) pos = alvo;
+    else {
+      /* alcança o avanço real aos poucos; entre um aviso e outro segue devagar, no máximo 4% à frente */
+      if(pos < alvo) pos += (alvo-pos)*(1-Math.exp(-dt/.4));
+      if(pos < alvo+.04) pos = Math.min(.97, pos+dt*.01);
+    }
+    desenhar();
+    if(pos >= 1){ svg.classList.add('pousou'); return; }
+    requestAnimationFrame(quadro);
+  };
+  desenhar();
+  requestAnimationFrame(quadro);
+  return {
+    avancar(p){ alvo = Math.max(alvo, Math.min(p, .95)); },
+    /* termina o voo; usa setTimeout para não travar o lançamento se o app sair da tela */
+    pousar(){ pouso = { de:pos, em:performance.now() }; return new Promise(r=>setTimeout(r, 1100)); }
+  };
+}
+
 async function lerArquivoDeFoto(campo, daGaleria){
   const file = campo.files[0];
   campo.value = '';
@@ -2351,19 +2410,29 @@ async function lerArquivoDeFoto(campo, daGaleria){
   $('#modal-root').innerHTML = `
   <div class="modal" id="modal-leitura">
     <div class="modal-conteudo">
-      <h3>Lendo o comprovante...</h3>
-      <div class="leitura-status" id="leitura-txt">Preparando a foto...</div>
-      <div class="leitura-barra"><div id="leitura-barra"></div></div>
+      <h3 id="leitura-titulo">Lendo o comprovante...</h3>
+      ${DESENHO_VOO}
+      <div class="leitura-status" id="leitura-txt" aria-live="polite">Preparando a foto...</div>
       <button class="btn btn-sec" id="leitura-cancelar">CANCELAR</button>
     </div>
   </div>`;
   $('#leitura-cancelar').addEventListener('click', ()=>{ leituraAtual++; fecharModal(); largarLocalDaFoto(); });
 
+  const voo = iniciarVoo();
   const status = (txt, p)=>{
     if(minha !== leituraAtual) return;
-    const t = $('#leitura-txt'), b = $('#leitura-barra');
-    if(t) t.textContent = txt;
-    if(b && p != null) b.style.width = Math.round(p*100)+'%';
+    const t = $('#leitura-txt');
+    if(t && t.textContent !== txt) t.textContent = txt;
+    if(p != null) voo.avancar(p);
+  };
+  /* leu o valor: o avião pousa antes de a janela fechar. Falso = a pessoa cancelou */
+  const pousar = async lido=>{
+    if(minha !== leituraAtual) return false;
+    if(!lido.valor) return true;
+    $('#leitura-titulo').textContent = 'Comprovante lido';
+    status(brl(lido.valor));
+    await voo.pousar();
+    return minha === leituraAtual;
   };
 
   try{
@@ -2389,6 +2458,7 @@ async function lerArquivoDeFoto(campo, daGaleria){
     const repetido = lido.valor && lido.data && lido.hora && despesas.some(d=>
       Math.abs(d.valor - lido.valor) < 0.005 && (d.dataCompra || d.data) === lido.data && horaBR(d.timestamp) === lido.hora);
     if(repetido){
+      if(!await pousar(lido)) return;
       abrirConfirmacaoComprovante(lido, previa);
       toast('Este comprovante parece já ter sido lançado. Confira antes de lançar de novo.','erro');
       return;
@@ -2404,7 +2474,7 @@ async function lerArquivoDeFoto(campo, daGaleria){
         toast('Sem GPS não dá para lançar. '+errGps.message,'erro');
         return;
       }
-      if(minha !== leituraAtual) return;
+      if(!await pousar(lido)) return;
       preencherFormularioComprovante({ valor:lido.valor, data:lido.data, hora:lido.hora, estab:sug.nome,
         cnpj:lido.cnpj, cat:sug.cat, tipo:sug.tipo });
       const semLocal = gpsAtual && gpsAtual.lat == null;
@@ -2414,6 +2484,7 @@ async function lerArquivoDeFoto(campo, daGaleria){
       if(id) toast('Lançado '+brl(lido.valor)+' · '+sug.nome+' · '+sug.cat+(semLocal ? ' · sem localização' : ''), 'ok', { rotulo:'Editar', fn:()=>abrirEdicao(id) });
       return;
     }
+    if(!await pousar(lido)) return;
     abrirConfirmacaoComprovante(lido, previa);
   }catch(err){
     console.error(err);
