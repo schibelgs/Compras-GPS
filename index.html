@@ -450,7 +450,7 @@ nav button.ativo{background:var(--barra-ativa);color:var(--barra-ativa-texto)}
 nav button .ico .i{margin:auto}
 .menu-mais{border-radius:24px;bottom:calc(68px + max(0px,env(safe-area-inset-bottom) - 12px))}
 .menu-mais button{border-radius:16px}
-@media(max-width:360px){header h1{font-size:18px;gap:7px}.totais strong{font-size:20px}}
+@media(max-width:360px){.lancar-loja{gap:6px}.lancar-foto{min-width:52px;padding:0 4px;font-size:12px}header h1{font-size:18px;gap:7px}.totais strong{font-size:20px}}
 /* listas: mesma linha em todas as telas */
 .linha{display:flex;justify-content:space-between;gap:12px;padding:12px 0 6px;border-bottom:1px solid var(--borda-suave)}
 .linha:last-child{border-bottom:0}
@@ -697,7 +697,7 @@ aplicarTema();
 </script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-painel" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol><symbol id="i-lista" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></symbol><symbol id="i-cartao" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></symbol><symbol id="i-loja" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-mapa" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></symbol><symbol id="i-grafico" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol><symbol id="i-calendario" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol><symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></symbol><symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5v.01"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-lapis" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></symbol><symbol id="i-lixeira" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-cores" viewBox="0 0 24 24"><path d="M12 3s6.5 6.6 6.5 11a6.5 6.5 0 01-13 0C5.500 9.600 12 3 12 3z"/><path d="M9 14.500a3 3 0 003 3"/></symbol><symbol id="i-local" viewBox="0 0 24 24"><path d="M12 21s7-6.500 7-11.500a7 7 0 00-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-painel" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol><symbol id="i-lista" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></symbol><symbol id="i-cartao" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></symbol><symbol id="i-loja" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-mapa" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></symbol><symbol id="i-grafico" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol><symbol id="i-calendario" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol><symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></symbol><symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5v.01"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-galeria" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="8.8" cy="9.6" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3.5-4 4.5 4.5"/></symbol><symbol id="i-lapis" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></symbol><symbol id="i-lixeira" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-cores" viewBox="0 0 24 24"><path d="M12 3s6.5 6.6 6.5 11a6.5 6.5 0 01-13 0C5.500 9.600 12 3 12 3z"/><path d="M9 14.500a3 3 0 003 3"/></symbol><symbol id="i-local" viewBox="0 0 24 24"><path d="M12 21s7-6.500 7-11.500a7 7 0 00-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol></svg>
 
 <header>
   <div class="top">
@@ -724,8 +724,10 @@ aplicarTema();
       </label>
       <datalist id="lista-estab"></datalist>
       <button class="lancar-foto" id="btn-foto" type="button" aria-label="Ler comprovante por foto"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg>Foto</button>
+      <button class="lancar-foto" id="btn-galeria" type="button" aria-label="Ler comprovante de uma foto da galeria"><svg class="i" aria-hidden="true"><use href="#i-galeria"/></svg>Galeria</button>
     </div>
     <input type="file" id="file-foto" accept="image/*" capture="environment" class="oculto">
+    <input type="file" id="file-galeria" accept="image/*" class="oculto">
     <div class="aviso oculto" id="sugestao-local"></div>
     <!-- CNPJ não aparece no formulário: é preenchido só pela leitura da foto -->
     <input type="hidden" id="cnpj">
@@ -1480,9 +1482,11 @@ function capturarGPS(contexto, silencioso){
       /* As coordenadas ficam disponíveis na hora; o endereço chega depois e é
          gravado também nos lançamentos registrados enquanto ele era buscado. */
       const alvo = { lat, lon, endereco:'', registros:[], precisao: pos.coords.accuracy || 0, quando: Date.now() };
-      if(ehEdicao){ gpsEdicao = alvo; } else { gpsAtual = alvo; }
+      /* lendo uma foto da galeria: vale o local dela, não o de onde você está agora */
+      const fotoEmUso = !ehEdicao && gpsAtual && gpsAtual.daFoto;
+      if(ehEdicao){ gpsEdicao = alvo; } else if(!fotoEmUso){ gpsAtual = alvo; }
       resolve(alvo);
-      if(!ehEdicao) sugerirPeloLocal(alvo);
+      if(!ehEdicao && !fotoEmUso) sugerirPeloLocal(alvo);
 
       box.className = 'gps-box ok';
       txt.innerHTML = '<strong>Localização capturada</strong>'+lat.toFixed(6)+', '+lon.toFixed(6)+
@@ -1696,6 +1700,8 @@ async function registrarCompraInterno(){
   if(dataFutura(dataCompra)){ mostrarMaisCampos(true); toast('A data da compra está no futuro ('+dataBR(dataCompra)+'). Corrija.','erro'); $('#data-compra').focus(); return; }
   if(cnpj && !cnpjValido(cnpj)){ toast('CNPJ inválido: corrija ou deixe em branco','erro'); $('#cnpj').focus(); return; }
 
+  /* lançamento digitado não herda o local de uma foto da galeria que ficou de lado */
+  if(gpsAtual && gpsAtual.daFoto && !gpsAtual.noFormulario) gpsAtual = null;
   /* GPS obrigatório: se ainda não foi capturado, captura agora */
   if(gpsAtual && gpsAtual.quando && Date.now() - gpsAtual.quando > 10*60*1000) gpsAtual = null;
   let gps = gpsAtual;
@@ -2261,10 +2267,85 @@ setTimeout(()=>{
   Promise.all(LEITOR_ARQUIVOS.map(f=>fetch(LEITOR_BASE+f).then(r=>{ if(!r.ok) throw 0; return r.blob(); })))
     .then(()=>localStorage.setItem('leitor-baixado', LEITOR_BASE)).catch(()=>{});
 }, 6000);
-$('#file-foto').addEventListener('change', async e=>{
-  const file = e.target.files[0];
-  e.target.value = '';
+/* ---------- foto escolhida na galeria ----------
+   Pode ter sido tirada em outro lugar e outro dia: usar o GPS de agora ensinaria a loja
+   no endereço errado. O local vem da própria foto; se ela não traz, do CNPJ já lançado;
+   sem nenhum dos dois, a compra fica sem localização. */
+$('#btn-galeria').addEventListener('click', ()=>{
+  $('#file-galeria').click();
+  obterLeitor().catch(()=>{});
+});
+/* latitude e longitude gravadas pela câmera (EXIF), em JPEG ou HEIC */
+async function localGravadoNaFoto(file){
+  try{
+    const v = new DataView(await file.slice(0, 1024*1024).arrayBuffer());
+    for(let ini = 0; ini + 8 < v.byteLength; ini++){
+      const m = v.getUint32(ini);
+      if(m !== 0x4D4D002A && m !== 0x49492A00) continue;
+      try{
+        const le = m === 0x49492A00;
+        const u16 = p=>v.getUint16(ini+p, le), u32 = p=>v.getUint32(ini+p, le);
+        const campo = (ifd, tag)=>{
+          const n = u16(ifd);
+          if(n > 200) return 0;
+          for(let k = 0; k < n; k++) if(u16(ifd+2+k*12) === tag) return ifd+2+k*12;
+          return 0;
+        };
+        const g = campo(u32(4), 0x8825);
+        if(!g) continue;
+        const gps = u32(g+8);
+        const ler = (tagRef, tagVal, negativo)=>{
+          const a = campo(gps, tagRef), b = campo(gps, tagVal);
+          if(!a || !b) return NaN;
+          const o = u32(b+8), parte = k=>u32(o+k*8)/u32(o+k*8+4);
+          const graus = parte(0) + parte(1)/60 + parte(2)/3600;
+          return String.fromCharCode(v.getUint8(ini+a+8)) === negativo ? -graus : graus;
+        };
+        const lat = ler(1, 2, 'S'), lon = ler(3, 4, 'W');
+        if(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon)) return { lat, lon };
+      }catch(e){ /* não era um bloco EXIF: segue procurando */ }
+    }
+  }catch(e){ console.error(e); }
+  return null;
+}
+/* quando:Infinity = não vence nem é trocado pelo GPS do momento */
+function usarLocalDaFoto(l){
+  gpsAtual = { lat:null, lon:null, endereco:'', registros:[], precisao:0, ...l, quando:Infinity, daFoto:true };
+  const alvo = gpsAtual;
+  if(alvo.lat != null && !alvo.endereco) buscarEndereco(alvo.lat, alvo.lon).then(async fim=>{
+    alvo.endereco = fim;
+    if(!fim || !alvo.registros.length) return;
+    for(const id of alvo.registros){
+      const d = despesas.find(x=>x.id === id);
+      if(d && d.lat === alvo.lat && d.lon === alvo.lon && !d.endereco){ d.endereco = fim; await dbPut('despesas', d); }
+    }
+    renderTudo();
+  }).catch(e=>console.error(e));
+}
+function largarLocalDaFoto(){
+  if(!gpsAtual || !gpsAtual.daFoto) return;
+  gpsAtual = null;
+  gpsAoAbrir();
+}
+/* depois da leitura, quando a foto não traz o local */
+function completarLocalDaFoto(lido){
+  if(!gpsAtual || !gpsAtual.daFoto || gpsAtual.lat != null) return;
+  const quando = lido.data && lido.hora ? new Date(lido.data+'T'+lido.hora+':00').getTime() : NaN;
+  if(Math.abs(Date.now() - quando) <= 20*60*1000){ gpsAtual = null; return; } /* compra de agora há pouco: você ainda está na loja */
+  if(!lido.cnpj || lido.cnpjStatus === 'invalido') return;
+  const d = despesas.filter(x=>x.cnpj === lido.cnpj && x.lat != null && x.lon != null)
+    .sort((a,b)=>(b.criadoEm||'').localeCompare(a.criadoEm||''))[0];
+  if(d) usarLocalDaFoto({ lat:d.lat, lon:d.lon, endereco:d.endereco||'' });
+}
+$('#valor').addEventListener('input', ()=>{ if(!$('#valor').value) largarLocalDaFoto(); });
+
+$('#file-foto').addEventListener('change', e=>lerArquivoDeFoto(e.target, false));
+$('#file-galeria').addEventListener('change', e=>lerArquivoDeFoto(e.target, true));
+async function lerArquivoDeFoto(campo, daGaleria){
+  const file = campo.files[0];
+  campo.value = '';
   if(!file) return;
+  if(daGaleria) usarLocalDaFoto(); else largarLocalDaFoto();
   const minha = ++leituraAtual;
 
   $('#modal-root').innerHTML = `
@@ -2276,7 +2357,7 @@ $('#file-foto').addEventListener('change', async e=>{
       <button class="btn btn-sec" id="leitura-cancelar">CANCELAR</button>
     </div>
   </div>`;
-  $('#leitura-cancelar').addEventListener('click', ()=>{ leituraAtual++; fecharModal(); });
+  $('#leitura-cancelar').addEventListener('click', ()=>{ leituraAtual++; fecharModal(); largarLocalDaFoto(); });
 
   const status = (txt, p)=>{
     if(minha !== leituraAtual) return;
@@ -2286,11 +2367,17 @@ $('#file-foto').addEventListener('change', async e=>{
   };
 
   try{
+    if(daGaleria){
+      const l = await localGravadoNaFoto(file);
+      if(minha !== leituraAtual) return;
+      if(l) usarLocalDaFoto(l);
+    }
     const img = await abrirImagem(file);
     if(minha !== leituraAtual) return;
     const previa = recortarImagem(img, 0, 0, img.naturalWidth, img.naturalHeight, 900).canvas.toDataURL('image/jpeg', 0.6);
     const lido = await lerComprovante(img, status);
     if(minha !== leituraAtual) return;
+    completarLocalDaFoto(lido);
     /* espera um pouco pelo GPS para reconhecer a loja pelo local */
     if(!gpsAtual){
       status('Pegando a localização...', 1);
@@ -2320,10 +2407,11 @@ $('#file-foto').addEventListener('change', async e=>{
       if(minha !== leituraAtual) return;
       preencherFormularioComprovante({ valor:lido.valor, data:lido.data, hora:lido.hora, estab:sug.nome,
         cnpj:lido.cnpj, cat:sug.cat, tipo:sug.tipo });
+      const semLocal = gpsAtual && gpsAtual.lat == null;
       fecharModal();
       await registrarCompra();
       const id = ultimoLancamentoId;
-      if(id) toast('Lançado '+brl(lido.valor)+' · '+sug.nome+' · '+sug.cat, 'ok', { rotulo:'Editar', fn:()=>abrirEdicao(id) });
+      if(id) toast('Lançado '+brl(lido.valor)+' · '+sug.nome+' · '+sug.cat+(semLocal ? ' · sem localização' : ''), 'ok', { rotulo:'Editar', fn:()=>abrirEdicao(id) });
       return;
     }
     abrirConfirmacaoComprovante(lido, previa);
@@ -2331,11 +2419,12 @@ $('#file-foto').addEventListener('change', async e=>{
     console.error(err);
     if(minha !== leituraAtual) return;
     fecharModal();
+    largarLocalDaFoto();
     toast(err && err.message === 'imagem'
-      ? 'Formato de foto não suportado. Tire a foto pela câmera do app.'
+      ? 'Formato de foto não suportado. '+(daGaleria ? 'Escolha outra foto.' : 'Tire a foto pela câmera do app.')
       : 'Não foi possível ler a foto. Tente de novo ou preencha manualmente.', 'erro');
   }
-});
+}
 
 /* última compra com o mesmo CNPJ: reaproveita o nome já corrigido, a categoria e o tipo */
 function ultimaCompraPorCnpj(cnpj){
@@ -2434,6 +2523,7 @@ function preencherFormularioComprovante(c){
   $('#cnpj').value = formatarCnpj(c.cnpj && cnpjValido(c.cnpj) ? c.cnpj : '');
   if(c.cat) $('#categoria').value = c.cat;
   $('#tipo').value = tipoSeguro(c.tipo);
+  if(gpsAtual && gpsAtual.daFoto) gpsAtual.noFormulario = true;
   escolherCategoria($('#categoria').value, !!c.cat);
 }
 
@@ -2466,6 +2556,7 @@ function abrirConfirmacaoComprovante(lido, previa){
       <div class="field"><label for="c-estab">Loja</label>
         <input type="text" id="c-estab" class="${nome?'':'campo-alerta'}" value="${esc(nome)}" autocapitalize="characters" placeholder="Nome da loja">
         <div class="cf-quando" id="c-quando">${esc(quando)}</div>
+        ${gpsAtual && gpsAtual.daFoto && gpsAtual.lat == null ? '<div class="cf-quando">Foto sem localização: a compra não vai aparecer no mapa.</div>' : ''}
       </div>
 
       <label class="cf-rotulo">Categoria</label>
@@ -2548,7 +2639,7 @@ function abrirConfirmacaoComprovante(lido, previa){
     el.addEventListener('input', ()=>el.classList.remove('campo-alerta'));
     el.addEventListener('change', ()=>el.classList.remove('campo-alerta'));
   });
-  $('#c-cancelar').addEventListener('click', fecharModal);
+  $('#c-cancelar').addEventListener('click', ()=>{ fecharModal(); largarLocalDaFoto(); });
   $('#c-form').addEventListener('click', ()=>passarComprovanteParaFormulario(false));
   $('#c-lancar').addEventListener('click', ()=>passarComprovanteParaFormulario(true));
   if(!lido.valor) setTimeout(()=>$('#c-valor').focus(), 300);

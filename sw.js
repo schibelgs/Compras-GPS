@@ -3,7 +3,7 @@
    (o cache é só reserva para uso offline). Por isso uma versão nova publicada
    aparece sem precisar trocar CACHE_VERSION; troque-o apenas se mudar a lista
    APP_SHELL ou quiser forçar a limpeza do cache antigo. */
-const CACHE_VERSION = 'controle-despesas-mobile-v23';
+const CACHE_VERSION = 'controle-despesas-mobile-v24';
 /* O leitor de comprovantes (~15 MB na rede) fica num cache próprio, para não ser
    baixado de novo a cada versão do app. Troque o número só se trocar os arquivos. */
 const CACHE_LEITOR = 'leitor-comprovantes-v1';
