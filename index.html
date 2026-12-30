@@ -405,11 +405,18 @@ label,.cf-valor-box label,.cf-rotulo,.kpi .lbl,th{text-transform:none;letter-spa
 .cal button{min-height:42px;padding:0;border:0;background:none;color:var(--texto);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .cal button:disabled{opacity:.3;cursor:default}
 .cal .dentro{background:var(--campo)}
-.cal .ini,.cal .hoje{background:var(--destaque);color:#fff}
+.cal .hoje{color:var(--destaque-texto)}
+.cal .ini,.cal .fim{background:var(--destaque);color:#fff}
 .cal .ini{border-radius:14px 0 0 14px}
-.cal .hoje{border-radius:0 14px 14px 0}
-.cal .ini.hoje{border-radius:14px}
-.cal .hoje.fora{background:none;color:var(--destaque-texto)}
+.cal .fim{border-radius:0 14px 14px 0}
+.cal .ini.fim{border-radius:14px}
+.soma-futuro{margin:-6px 0 12px;font-size:13px;color:var(--cinza)}
+.soma-pontas,.soma-voltar{display:flex;gap:8px;margin-bottom:8px}
+.soma-voltar .btn{flex:1;margin:0}
+.soma-pontas button{flex:1;min-width:0;border:2px solid transparent;border-radius:16px;background:var(--campo);color:var(--texto);padding:9px 12px;font:inherit;font-size:16px;font-weight:700;text-align:left;cursor:pointer}
+.soma-pontas small{display:block;font-size:12px;font-weight:500;color:var(--cinza)}
+.soma-pontas .ativo{border-color:var(--destaque-texto)}
+.soma-pontas button:disabled{opacity:.5;cursor:default}
 .cal-dica{font-size:13px;color:var(--cinza);margin:12px 0 14px;line-height:1.45}
 .totais strong{font-size:24px;font-weight:800;letter-spacing:-.8px;color:var(--texto)}
 input,select,textarea,.lancar .lancar-estab,.lancar-tres > *,details.filtros-box > summary{border-color:transparent;background-color:var(--campo);border-radius:14px}
@@ -2754,38 +2761,59 @@ function renderPainel(){
 }
 
 /* ==================== SOMA DO PERÍODO (PAINEL) ==================== */
-/* A data de corte é sempre escolhida pelo usuário: o fechamento do cartão varia e as
+/* Começo e fim são sempre escolhidos pelo usuário: o fechamento do cartão varia, e as
    compras do fim de semana podem cair só na fatura seguinte. */
 const SOMA_KEY = 'despesas_soma';
-/* 'mes' ou o dia escolhido no calendário */
+/* 'mes', 'começo' (até hoje, acompanha o dia) ou 'começo/fim' (o fim pode ser futuro) */
 let somaEscolhida = 'mes';
 try{ somaEscolhida = localStorage.getItem(SOMA_KEY) || 'mes'; }catch(e){}
 
 function periodoSoma(){
   const hoje = hojeISO(), dm = iso => iso.slice(8,10)+'/'+iso.slice(5,7);
-  if(/^\d{4}-\d{2}-\d{2}$/.test(somaEscolhida) && somaEscolhida <= hoje)
-    return { modo:'dia', de:somaEscolhida, ate:hoje, rotulo:'Desde '+(somaEscolhida.slice(0,4) === hoje.slice(0,4) ? dm(somaEscolhida) : dataBR(somaEscolhida)) };
+  const m = /^(\d{4}-\d{2}-\d{2})(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(somaEscolhida);
+  if(m && m[2] && m[2] >= m[1]) return { modo:'dia', de:m[1], ate:m[2], fim:m[2], rotulo:dm(m[1])+' a '+dm(m[2]) };
+  if(m && !m[2] && m[1] <= hoje)
+    return { modo:'dia', de:m[1], ate:hoje, fim:'', rotulo:'Desde '+(m[1].slice(0,4) === hoje.slice(0,4) ? dm(m[1]) : dataBR(m[1])) };
   const n = new Date();
   /* o mês inteiro, com as parcelas que ainda vão entrar nele */
-  return { modo:'mes', de:mesISO(n)+'-01', ate:dataISO(new Date(n.getFullYear(), n.getMonth()+1, 0, 12)), rotulo:'Mês' };
+  return { modo:'mes', de:mesISO(n)+'-01', ate:dataISO(new Date(n.getFullYear(), n.getMonth()+1, 0, 12)), fim:'', rotulo:'Mês' };
 }
 function itensDaSoma(p){ return despesas.filter(d=>d.data >= p.de && d.data <= p.ate); }
+function guardarSoma(v){
+  somaEscolhida = v;
+  try{ localStorage.setItem(SOMA_KEY, v); }catch(err){}
+  renderPainel(); desenharSoma();
+}
 
 let mesDoCalendario = null;
+let pontaSoma = 'de';   /* qual data o toque no calendário muda: 'de' ou 'ate' */
 function abrirSoma(){
   const p = periodoSoma();
-  mesDoCalendario = p.de.slice(0,7);
+  pontaSoma = p.modo === 'mes' ? 'de' : 'ate';
+  mesDoCalendario = (p.modo === 'mes' ? p.de : p.ate).slice(0,7);
   $('#modal-root').innerHTML = '<div class="modal" id="modal-soma"><div class="modal-conteudo" role="dialog" aria-label="Período da soma"></div></div>';
   $('#modal-soma').addEventListener('click', e=>{
     if(e.target.id === 'modal-soma'){ fecharModal(); return; }
-    const b = e.target.closest('[data-soma]');
-    if(b){
-      somaEscolhida = b.dataset.soma;
-      try{ localStorage.setItem(SOMA_KEY, somaEscolhida); }catch(err){}
-      mesDoCalendario = periodoSoma().de.slice(0,7);
-      renderPainel(); desenharSoma();
+    const q = periodoSoma();
+    const dia = e.target.closest('[data-dia]');
+    if(dia){
+      const iso = dia.dataset.dia;
+      /* no fim, tocar num dia antes do começo recomeça o período por ele */
+      if(pontaSoma === 'ate' && iso >= q.de){ guardarSoma(q.de+'/'+iso); return; }
+      pontaSoma = 'ate';
+      guardarSoma(iso + (q.fim && q.fim >= iso ? '/'+q.fim : ''));
       return;
     }
+    const ponta = e.target.closest('[data-ponta]');
+    if(ponta){
+      pontaSoma = q.modo === 'mes' ? 'de' : ponta.dataset.ponta;
+      mesDoCalendario = (pontaSoma === 'de' ? q.de : q.ate).slice(0,7);
+      if(pontaSoma === 'de' && mesDoCalendario > hojeISO().slice(0,7)) mesDoCalendario = hojeISO().slice(0,7);
+      desenharSoma();
+      return;
+    }
+    if(e.target.closest('[data-ate-hoje]')){ mesDoCalendario = hojeISO().slice(0,7); guardarSoma(q.de); return; }
+    if(e.target.closest('[data-mes-inteiro]')){ pontaSoma = 'de'; mesDoCalendario = hojeISO().slice(0,7); guardarSoma('mes'); return; }
     const m = e.target.closest('[data-mes]');
     if(m){
       const [a, n] = mesDoCalendario.split('-').map(Number);
@@ -2794,7 +2822,6 @@ function abrirSoma(){
       return;
     }
     if(e.target.closest('[data-ver-soma]')){
-      const q = periodoSoma();
       ['f-cat','f-tipo','f-forma','f-busca'].forEach(id=>{ document.getElementById(id).value = ''; });
       $('#f-de').value = q.de; $('#f-ate').value = q.ate; $('#f-box').open = true;
       fecharModal(); renderHistorico(); navegarPara('historico');
@@ -2804,24 +2831,31 @@ function abrirSoma(){
 }
 
 function desenharSoma(){
-  const p = periodoSoma(), itens = itensDaSoma(p), hoje = hojeISO();
+  const p = periodoSoma(), itens = itensDaSoma(p), hoje = hojeISO(), mes = p.modo === 'mes';
+  const soma = l => l.reduce((s,d)=>s+d.valor,0);
+  const aEntrar = itens.filter(d=>!jaLancada(d));
   const [a, m] = mesDoCalendario.split('-').map(Number);
   const vazios = new Date(a, m-1, 1).getDay(), dias = new Date(a, m, 0).getDate();
+  /* o começo vai no máximo até hoje; o fim, até um ano à frente */
+  const n = new Date(), ultimoMes = pontaSoma === 'de' ? hoje.slice(0,7) : mesISO(new Date(n.getFullYear()+1, n.getMonth(), 1));
   let cal = ['D','S','T','Q','Q','S','S'].map(x=>'<b aria-hidden="true">'+x+'</b>').join('');
   for(let d=1; d<=dias; d++){
     const iso = mesDoCalendario+'-'+String(d).padStart(2,'0');
-    const ini = p.modo !== 'mes' && iso === p.de, dentro = p.modo !== 'mes' && iso > p.de && iso < hoje;
-    const cls = [ini ? 'ini' : '', dentro ? 'dentro' : '', iso === hoje ? 'hoje' : '', iso === hoje && p.modo === 'mes' ? 'fora' : ''].filter(Boolean).join(' ');
-    cal += `<button type="button" data-soma="${iso}" class="${cls}" ${iso > hoje ? 'disabled' : ''} ${d === 1 ? `style="grid-column-start:${vazios+1}"` : ''} aria-label="Somar desde ${dataBR(iso)}" ${ini ? 'aria-current="date"' : ''}>${d}</button>`;
+    const ini = !mes && iso === p.de, fim = !mes && iso === p.ate;
+    const cls = [ini ? 'ini' : '', fim ? 'fim' : '', !mes && iso > p.de && iso < p.ate ? 'dentro' : '', iso === hoje ? 'hoje' : ''].filter(Boolean).join(' ');
+    cal += `<button type="button" data-dia="${iso}" class="${cls}" ${pontaSoma === 'de' && iso > hoje ? 'disabled' : ''} ${d === 1 ? `style="grid-column-start:${vazios+1}"` : ''} aria-label="${dataBR(iso)}" ${ini || fim ? 'aria-current="date"' : ''}>${d}</button>`;
   }
+  const campo = (qual, rotulo, texto) => `<button type="button" data-ponta="${qual}" class="${pontaSoma === qual ? 'ativo' : ''}" aria-pressed="${pontaSoma === qual}" ${mes && qual === 'ate' ? 'disabled' : ''}><small>${rotulo}</small>${texto}</button>`;
   $('#modal-soma .modal-conteudo').innerHTML = `
-    <div class="soma-topo"><div><span>${p.modo === 'mes' ? MESES[Number(p.de.slice(5,7))-1]+' inteiro' : 'De '+dataBR(p.de)+' até hoje'}</span>
-      <strong id="soma-valor">${brl(itens.reduce((s,d)=>s+d.valor,0))}</strong></div>
+    <div class="soma-topo"><div><span>${mes ? MESES[Number(p.de.slice(5,7))-1]+' inteiro' : 'Soma do período'}</span>
+      <strong id="soma-valor">${brl(soma(itens))}</strong></div>
       <span>${itens.length} ${itens.length === 1 ? 'compra' : 'compras'}</span></div>
-    <div class="cal-mes"><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><span>${MESES[m-1]} ${a}</span><button type="button" data-mes="1" aria-label="Próximo mês" ${mesDoCalendario >= hoje.slice(0,7) ? 'disabled' : ''}>›</button></div>
+    ${aEntrar.length ? `<p class="soma-futuro">Inclui ${brl(soma(aEntrar))} de ${aEntrar.length === 1 ? '1 parcela que ainda vai entrar' : aEntrar.length+' parcelas que ainda vão entrar'}.</p>` : ''}
+    <div class="soma-pontas">${campo('de', 'Começa em', mes ? 'Escolha o dia' : dataBR(p.de))}${campo('ate', 'Termina em', mes ? 'Hoje' : p.fim ? dataBR(p.fim) : 'Hoje')}</div>
+    <div class="cal-mes"><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><span>${MESES[m-1]} ${a}</span><button type="button" data-mes="1" aria-label="Próximo mês" ${mesDoCalendario >= ultimoMes ? 'disabled' : ''}>›</button></div>
     <div class="cal">${cal}</div>
-    <p class="cal-dica">Toque no dia em que a soma começa. Ela vai até hoje e fica na tela principal até você mudar.</p>
-    ${p.modo === 'mes' ? '' : '<button type="button" class="btn btn-sec" style="margin-bottom:8px" data-soma="mes">Voltar ao mês inteiro</button>'}
+    <p class="cal-dica">${pontaSoma === 'de' ? 'Toque no dia em que a soma começa.' : 'Toque no dia em que a soma termina. Pode ser um dia que ainda não chegou.'}</p>
+    ${mes ? '' : `<div class="soma-voltar">${p.fim ? '<button type="button" class="btn btn-sec" data-ate-hoje>Até hoje</button>' : ''}<button type="button" class="btn btn-sec" data-mes-inteiro>Mês inteiro</button></div>`}
     <button type="button" class="btn btn-primario" data-acao="fechar">Pronto</button>
     <button type="button" class="btn btn-sec" style="margin-top:8px" data-ver-soma>Ver estas compras</button>`;
 }
