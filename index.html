@@ -502,6 +502,7 @@ details.filtros-box > summary::after{content:"";width:14px;height:14px;backgroun
 .cf-chip.ativo{background-color:var(--destaque);border-color:transparent;color:#fff}
 select.cf-mais{padding-right:32px}
 .cf-foto,.foto-previa{border-radius:14px}
+.foto-galeria{display:block;max-width:100%;max-height:38vh;margin:0 auto;border-radius:14px;-webkit-touch-callout:default}
 .cat-add .btn{flex:none}
 .toast{width:max-content}
 /* conferir lançamentos */
@@ -2247,6 +2248,66 @@ async function lerComTesseract(img, aoProgresso){
   return { ...juntarLeituras(leituras), confirmados:{}, seguro:false };
 }
 
+/* ---------- guardar a foto na galeria ----------
+   O iPhone não deixa um app da web gravar em Fotos sozinho: só pelo menu de
+   compartilhar ("Salvar Imagem"), que precisa de um toque na tela para abrir. */
+let fotoComprovante = null;
+let urlFotoGaleria = '';
+function arquivoDaFoto(estab, data){
+  const f = fotoComprovante;
+  if(!f || !navigator.canShare || !window.matchMedia('(pointer: coarse)').matches) return null;
+  const nome = [estab, data].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || 'comprovante';
+  const tipo = f.type || 'image/jpeg';
+  try{
+    const arq = new File([f], nome+'.'+(tipo.split('/')[1]||'jpg').replace('jpeg','jpg'), {type:tipo, lastModified:f.lastModified});
+    return navigator.canShare({files:[arq]}) ? arq : null;
+  }catch(e){ return null; }
+}
+/* chamar direto no toque. Responde 'ok', 'desistiu' ou 'erro' (null = aparelho sem esse menu) */
+function enviarFotoParaGaleria(estab, data){
+  const arq = arquivoDaFoto(estab, data);
+  if(!arq) return Promise.resolve(null);
+  try{ return navigator.share({files:[arq]}).then(()=>'ok', e=>e && e.name === 'AbortError' ? 'desistiu' : 'erro'); }
+  catch(e){ return Promise.resolve('erro'); }
+}
+/* janela com a foto: usada quando o app lança sozinho (sem toque) ou quando o menu não abriu */
+function abrirSalvarFoto({titulo, estab, data, id, falhou}){
+  if(!arquivoDaFoto(estab, data)) return false;
+  if(urlFotoGaleria) URL.revokeObjectURL(urlFotoGaleria);
+  urlFotoGaleria = URL.createObjectURL(fotoComprovante);
+  $('#modal-root').innerHTML = `
+  <div class="modal" id="modal-foto">
+    <div class="modal-conteudo" role="dialog" aria-label="Salvar a foto na galeria">
+      <h3>${esc(titulo)}</h3>
+      <img class="foto-galeria" src="${urlFotoGaleria}" alt="Foto do comprovante">
+      <p class="cal-dica" id="foto-dica"></p>
+      <button type="button" class="btn btn-primario" id="foto-salvar">Salvar foto na galeria</button>
+      ${id ? '<button type="button" class="btn btn-sec" style="margin-top:8px" id="foto-editar">Editar a compra</button>' : ''}
+      <button type="button" class="btn btn-sec" style="margin-top:8px" data-acao="fechar">Não salvar</button>
+    </div>
+  </div>`;
+  const dica = erro=>{ $('#foto-dica').textContent = erro
+    ? 'O menu não abriu. Segure o dedo na foto e escolha a opção de salvar em Fotos.'
+    : 'No menu que abrir, toque em "Salvar Imagem".'; };
+  dica(falhou);
+  $('#foto-salvar').addEventListener('click', async ()=>{
+    const r = await enviarFotoParaGaleria(estab, data);
+    if(!$('#modal-foto')) return;
+    if(r === 'ok') fecharModal();
+    else if(r !== 'desistiu') dica(true);
+  });
+  /* o título já diz que lançou; o aviso cobriria os botões */
+  $('#toast').className = 'toast';
+  if(id) $('#foto-editar').addEventListener('click', ()=>abrirEdicao(id));
+  return true;
+}
+/* depois do menu: a foto não foi salva? oferece de novo, sem travar o lançamento */
+async function conferirEnvioDaFoto(envio, estab, data){
+  const r = await envio;
+  if(r === 'desistiu') toast('A foto não foi salva na galeria','',{ rotulo:'Salvar', fn:()=>abrirSalvarFoto({titulo:'Foto do comprovante', estab, data}) });
+  else if(r === 'erro' && !$('#modal-root').firstElementChild) abrirSalvarFoto({titulo:'Foto do comprovante', estab, data, falhou:true});
+}
+
 $('#btn-foto').addEventListener('click', ()=>{
   $('#file-foto').click();
   /* enquanto você tira a foto: prepara o leitor e já pega a localização */
@@ -2266,6 +2327,7 @@ $('#file-foto').addEventListener('change', async e=>{
   e.target.value = '';
   if(!file) return;
   const minha = ++leituraAtual;
+  fotoComprovante = file;
 
   $('#modal-root').innerHTML = `
   <div class="modal" id="modal-leitura">
@@ -2323,7 +2385,8 @@ $('#file-foto').addEventListener('change', async e=>{
       fecharModal();
       await registrarCompra();
       const id = ultimoLancamentoId;
-      if(id) toast('Lançado '+brl(lido.valor)+' · '+sug.nome+' · '+sug.cat, 'ok', { rotulo:'Editar', fn:()=>abrirEdicao(id) });
+      if(id && !abrirSalvarFoto({titulo:'Lançado '+brl(lido.valor)+' · '+sug.nome+' · '+sug.cat, estab:sug.nome, data:lido.data, id}))
+        toast('Lançado '+brl(lido.valor)+' · '+sug.nome+' · '+sug.cat, 'ok', { rotulo:'Editar', fn:()=>abrirEdicao(id) });
       return;
     }
     abrirConfirmacaoComprovante(lido, previa);
@@ -2575,6 +2638,8 @@ async function passarComprovanteParaFormulario(lancar){
     cnpj = '';
   }
 
+  /* aproveita este toque para abrir o menu do celular com "Salvar Imagem" */
+  const envio = enviarFotoParaGaleria(estab, data);
   preencherFormularioComprovante({ valor, data, hora, estab, cnpj, cat, tipo });
   fecharModal();
 
@@ -2584,6 +2649,7 @@ async function passarComprovanteParaFormulario(lancar){
     toast('Dados levados para o formulário: confira e toque em LANÇAR','ok');
     $('#valor').scrollIntoView({behavior:'smooth', block:'center'});
   }
+  conferirEnvioDaFoto(envio, estab, data);
 }
 
 /* ==================== NAVEGAÇÃO ==================== */
