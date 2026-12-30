@@ -171,6 +171,9 @@ nav button:focus-visible,.menu-mais button:focus-visible{outline:2px solid var(-
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;display:flex;
   align-items:flex-end;justify-content:center;padding:0}
 @media(min-width:600px){.modal{align-items:center;padding:20px}}
+/* com janela aberta, a tela de baixo fica parada */
+html:has(#modal-root > *){overflow:hidden}
+.modal,.modal-conteudo{overscroll-behavior:contain}
 .modal-conteudo{background:var(--card);border-radius:18px 18px 0 0;width:100%;max-width:560px;
   max-height:92vh;max-height:92dvh;overflow-y:auto;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));
   -webkit-overflow-scrolling:touch}
@@ -3127,6 +3130,26 @@ function abrirEdicao(id){
   }
 }
 
+/* No iPhone, arrastar o dedo numa janela que não tem o que rolar move a tela de baixo.
+   Aqui o arrasto só passa se algo dentro da janela puder rolar para aquele lado. */
+(function travarFundo(){
+  const raiz = $('#modal-root');
+  let x0 = 0, y0 = 0;
+  raiz.addEventListener('touchstart', e=>{ x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, {passive:true});
+  raiz.addEventListener('touchmove', e=>{
+    if(!e.cancelable || e.touches.length > 1 || e.target.closest('input[type="range"]')) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    const deLado = Math.abs(dx) > Math.abs(dy);
+    for(let n = e.target; n && n !== raiz; n = n.parentElement){
+      const est = getComputedStyle(n);
+      if(!/auto|scroll/.test(deLado ? est.overflowX : est.overflowY)) continue;
+      const pos = deLado ? n.scrollLeft : n.scrollTop;
+      const max = deLado ? n.scrollWidth - n.clientWidth : n.scrollHeight - n.clientHeight;
+      if((deLado ? dx : dy) > 0 ? pos > 0 : pos < max - 1) return;
+    }
+    e.preventDefault();
+  }, {passive:false});
+})();
 function fecharModal(){
   $('#modal-root').innerHTML = '';
   editandoId = null; excluindoId = null; gpsEdicao = null;
