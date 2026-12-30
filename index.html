@@ -388,7 +388,29 @@ label,.cf-valor-box label,.cf-rotulo,.kpi .lbl,th{text-transform:none;letter-spa
 .kpi .lbl{font-size:12px}
 .kpi .val{font-weight:800}
 .totais span{display:flex;flex-direction:column;line-height:1.15;font-size:13px}
-.totais span + span{text-align:right}
+.totais button{display:flex;flex-direction:column;align-items:flex-end;margin:-8px -8px -6px;padding:8px 8px 6px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;font-size:13px;line-height:1.15;cursor:pointer}
+.totais button:active{background:var(--borda)}
+.totais button span{flex-direction:row;align-items:center;gap:5px}
+.totais button i{font-style:normal}
+.totais button .i{width:15px;height:15px;color:var(--destaque-texto)}
+/* calendário da soma */
+.soma-topo{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
+.soma-topo strong{display:block;font-size:30px;font-weight:800;letter-spacing:-1px;line-height:1.15}
+.soma-topo span{font-size:13px;color:var(--cinza)}
+.cal-mes{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.cal-mes button{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--texto);font:inherit;font-size:24px;cursor:pointer}
+.cal-mes button:disabled{opacity:.25}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);row-gap:3px;text-align:center}
+.cal b{font-size:12px;color:var(--cinza);padding:6px 0}
+.cal button{min-height:42px;padding:0;border:0;background:none;color:var(--texto);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.cal button:disabled{opacity:.3;cursor:default}
+.cal .dentro{background:var(--campo)}
+.cal .ini,.cal .hoje{background:var(--destaque);color:#fff}
+.cal .ini{border-radius:14px 0 0 14px}
+.cal .hoje{border-radius:0 14px 14px 0}
+.cal .ini.hoje{border-radius:14px}
+.cal .hoje.fora{background:none;color:var(--destaque-texto)}
+.cal-dica{font-size:13px;color:var(--cinza);margin:12px 0 14px;line-height:1.45}
 .totais strong{font-size:24px;font-weight:800;letter-spacing:-.8px;color:var(--texto)}
 input,select,textarea,.lancar .lancar-estab,.lancar-tres > *,details.filtros-box > summary{border-color:transparent;background-color:var(--campo);border-radius:14px}
 .lancar-estab input,.visor input{background:none}
@@ -665,7 +687,7 @@ aplicarTema();
 </script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-painel" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol><symbol id="i-lista" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></symbol><symbol id="i-cartao" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></symbol><symbol id="i-loja" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-mapa" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></symbol><symbol id="i-grafico" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol><symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></symbol><symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5v.01"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-lapis" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></symbol><symbol id="i-lixeira" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-cores" viewBox="0 0 24 24"><path d="M12 3s6.5 6.6 6.5 11a6.5 6.5 0 01-13 0C5.500 9.600 12 3 12 3z"/><path d="M9 14.500a3 3 0 003 3"/></symbol><symbol id="i-local" viewBox="0 0 24 24"><path d="M12 21s7-6.500 7-11.500a7 7 0 00-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-painel" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol><symbol id="i-lista" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></symbol><symbol id="i-cartao" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></symbol><symbol id="i-loja" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-mapa" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></symbol><symbol id="i-grafico" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol><symbol id="i-calendario" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol><symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></symbol><symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5v.01"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-lapis" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></symbol><symbol id="i-lixeira" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-cores" viewBox="0 0 24 24"><path d="M12 3s6.5 6.6 6.5 11a6.5 6.5 0 01-13 0C5.500 9.600 12 3 12 3z"/><path d="M9 14.500a3 3 0 003 3"/></symbol><symbol id="i-local" viewBox="0 0 24 24"><path d="M12 21s7-6.500 7-11.500a7 7 0 00-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol></svg>
 
 <header>
   <div class="top">
@@ -682,7 +704,7 @@ aplicarTema();
 <section id="view-painel">
   <div class="totais">
     <span>Hoje <strong id="kpi-total">R$ 0,00</strong></span>
-    <span title="À vista + parcelas do mês">Mês <strong id="kpi-mes">R$ 0,00</strong></span>
+    <button type="button" id="btn-soma" aria-haspopup="dialog" title="Escolher o período da soma"><span><i id="rotulo-soma">Mês</i><svg class="i" aria-hidden="true"><use href="#i-calendario"/></svg></span><strong id="kpi-mes">R$ 0,00</strong></button>
   </div>
 
   <div class="card lancar">
@@ -2715,8 +2737,9 @@ function renderPainel(){
   const total = doDia.reduce((s,d)=>s+d.valor,0);
 
   $('#kpi-total').textContent = brl(total);
-  const mesAtualP = mesISO(new Date());
-  $('#kpi-mes').textContent = brl(despesas.filter(d=>d.data.startsWith(mesAtualP)).reduce((s,d)=>s+d.valor,0));
+  const soma = periodoSoma();
+  $('#kpi-mes').textContent = brl(itensDaSoma(soma).reduce((s,d)=>s+d.valor,0));
+  $('#rotulo-soma').textContent = soma.rotulo;
   atualizarBotoesLancar();
 
   const ultimos = [...lancadas].sort((a,b)=>b.timestamp.localeCompare(a.timestamp)).slice(0,5);
@@ -2729,6 +2752,80 @@ function renderPainel(){
 
   el.innerHTML = ultimos.map(d=>linhaDespesa(d, { comData:true, curta:true })).join('');
 }
+
+/* ==================== SOMA DO PERÍODO (PAINEL) ==================== */
+/* A data de corte é sempre escolhida pelo usuário: o fechamento do cartão varia e as
+   compras do fim de semana podem cair só na fatura seguinte. */
+const SOMA_KEY = 'despesas_soma';
+/* 'mes' ou o dia escolhido no calendário */
+let somaEscolhida = 'mes';
+try{ somaEscolhida = localStorage.getItem(SOMA_KEY) || 'mes'; }catch(e){}
+
+function periodoSoma(){
+  const hoje = hojeISO(), dm = iso => iso.slice(8,10)+'/'+iso.slice(5,7);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(somaEscolhida) && somaEscolhida <= hoje)
+    return { modo:'dia', de:somaEscolhida, ate:hoje, rotulo:'Desde '+(somaEscolhida.slice(0,4) === hoje.slice(0,4) ? dm(somaEscolhida) : dataBR(somaEscolhida)) };
+  const n = new Date();
+  /* o mês inteiro, com as parcelas que ainda vão entrar nele */
+  return { modo:'mes', de:mesISO(n)+'-01', ate:dataISO(new Date(n.getFullYear(), n.getMonth()+1, 0, 12)), rotulo:'Mês' };
+}
+function itensDaSoma(p){ return despesas.filter(d=>d.data >= p.de && d.data <= p.ate); }
+
+let mesDoCalendario = null;
+function abrirSoma(){
+  const p = periodoSoma();
+  mesDoCalendario = p.de.slice(0,7);
+  $('#modal-root').innerHTML = '<div class="modal" id="modal-soma"><div class="modal-conteudo" role="dialog" aria-label="Período da soma"></div></div>';
+  $('#modal-soma').addEventListener('click', e=>{
+    if(e.target.id === 'modal-soma'){ fecharModal(); return; }
+    const b = e.target.closest('[data-soma]');
+    if(b){
+      somaEscolhida = b.dataset.soma;
+      try{ localStorage.setItem(SOMA_KEY, somaEscolhida); }catch(err){}
+      mesDoCalendario = periodoSoma().de.slice(0,7);
+      renderPainel(); desenharSoma();
+      return;
+    }
+    const m = e.target.closest('[data-mes]');
+    if(m){
+      const [a, n] = mesDoCalendario.split('-').map(Number);
+      mesDoCalendario = mesISO(new Date(a, n-1+Number(m.dataset.mes), 1));
+      desenharSoma();
+      return;
+    }
+    if(e.target.closest('[data-ver-soma]')){
+      const q = periodoSoma();
+      ['f-cat','f-tipo','f-forma','f-busca'].forEach(id=>{ document.getElementById(id).value = ''; });
+      $('#f-de').value = q.de; $('#f-ate').value = q.ate; $('#f-box').open = true;
+      fecharModal(); renderHistorico(); navegarPara('historico');
+    }
+  });
+  desenharSoma();
+}
+
+function desenharSoma(){
+  const p = periodoSoma(), itens = itensDaSoma(p), hoje = hojeISO();
+  const [a, m] = mesDoCalendario.split('-').map(Number);
+  const vazios = new Date(a, m-1, 1).getDay(), dias = new Date(a, m, 0).getDate();
+  let cal = ['D','S','T','Q','Q','S','S'].map(x=>'<b aria-hidden="true">'+x+'</b>').join('');
+  for(let d=1; d<=dias; d++){
+    const iso = mesDoCalendario+'-'+String(d).padStart(2,'0');
+    const ini = p.modo !== 'mes' && iso === p.de, dentro = p.modo !== 'mes' && iso > p.de && iso < hoje;
+    const cls = [ini ? 'ini' : '', dentro ? 'dentro' : '', iso === hoje ? 'hoje' : '', iso === hoje && p.modo === 'mes' ? 'fora' : ''].filter(Boolean).join(' ');
+    cal += `<button type="button" data-soma="${iso}" class="${cls}" ${iso > hoje ? 'disabled' : ''} ${d === 1 ? `style="grid-column-start:${vazios+1}"` : ''} aria-label="Somar desde ${dataBR(iso)}" ${ini ? 'aria-current="date"' : ''}>${d}</button>`;
+  }
+  $('#modal-soma .modal-conteudo').innerHTML = `
+    <div class="soma-topo"><div><span>${p.modo === 'mes' ? MESES[Number(p.de.slice(5,7))-1]+' inteiro' : 'De '+dataBR(p.de)+' até hoje'}</span>
+      <strong id="soma-valor">${brl(itens.reduce((s,d)=>s+d.valor,0))}</strong></div>
+      <span>${itens.length} ${itens.length === 1 ? 'compra' : 'compras'}</span></div>
+    <div class="cal-mes"><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><span>${MESES[m-1]} ${a}</span><button type="button" data-mes="1" aria-label="Próximo mês" ${mesDoCalendario >= hoje.slice(0,7) ? 'disabled' : ''}>›</button></div>
+    <div class="cal">${cal}</div>
+    <p class="cal-dica">Toque no dia em que a soma começa. Ela vai até hoje e fica na tela principal até você mudar.</p>
+    ${p.modo === 'mes' ? '' : '<button type="button" class="btn btn-sec" style="margin-bottom:8px" data-soma="mes">Voltar ao mês inteiro</button>'}
+    <button type="button" class="btn btn-primario" data-acao="fechar">Pronto</button>
+    <button type="button" class="btn btn-sec" style="margin-top:8px" data-ver-soma>Ver estas compras</button>`;
+}
+$('#btn-soma').addEventListener('click', abrirSoma);
 
 /* ==================== HISTÓRICO ==================== */
 function filtrosHistorico(){
